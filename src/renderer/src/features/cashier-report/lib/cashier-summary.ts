@@ -67,7 +67,7 @@ type SummaryRow = {
   value: number
   emphasis?: boolean
   quantity?: number
-  detail?: 'collections' | 'finance' | 'deductions' | 'denominations'
+  detail?: 'collections' | 'finance' | 'deductions' | 'denominations' | 'expenses' | 'income' | 'payments' | 'drawings' | 'purchases' | 'receivables'
   valueMuted?: boolean
 }
 
@@ -145,7 +145,7 @@ export function cashierSummary(
   const groups: SummaryRow[][] = [
     [
       { label: 'Collections', value: snapshot.cashCollectionsCentavos, detail: 'collections' },
-      { label: 'Other', value: snapshot.otherIncomeCentavos, valueMuted: true },
+      { label: 'Other', value: snapshot.otherIncomeCentavos, detail: 'income', valueMuted: true },
       {
         label: 'Finance Down',
         value: snapshot.financeDownCentavos,
@@ -156,17 +156,17 @@ export function cashierSummary(
       { label: 'Total Cash Receipts', value: totalCashReceiptsCentavos, emphasis: true }
     ],
     [
-      { label: 'Expenses', value: expenseTotals.companyExpensesCentavos },
-      { label: 'Drawings', value: expenseTotals.drawingsCentavos, valueMuted: true },
-      { label: 'Purchases', value: expenseTotals.purchasesCentavos },
-      { label: 'Receivables', value: expenseTotals.receivablesCentavos, valueMuted: true },
+      { label: 'Expenses', value: expenseTotals.companyExpensesCentavos, detail: 'expenses' },
+      { label: 'Drawings', value: expenseTotals.drawingsCentavos, detail: 'drawings', valueMuted: true },
+      { label: 'Purchases', value: expenseTotals.purchasesCentavos, detail: 'purchases' },
+      { label: 'Receivables', value: expenseTotals.receivablesCentavos, detail: 'receivables', valueMuted: true },
       { label: 'Deductions', value: deductionCentavos, detail: 'deductions' },
       { label: 'Total Cash Outs', value: totalCashOutCentavos, emphasis: true }
     ],
     [
       ...Object.entries(paymentTotals.byMethod)
         .filter(([method]) => method !== 'Cash')
-        .map(([label, value]) => ({ label, value, valueMuted: true })),
+        .map(([label, value]) => ({ label, value, detail: 'payments' as const, valueMuted: true })),
       { label: 'Total Payments', value: paymentTotals.total, emphasis: true },
       {
         label: 'Less: non-cash collections',

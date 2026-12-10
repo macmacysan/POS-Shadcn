@@ -312,6 +312,7 @@ export const ReportSummary = React.memo(function ReportSummary({
   isDateLoading = false,
   onDateRangeChange,
   expenseTotals: suppliedExpenseTotals,
+  expenseRows = [],
   onOpenCollection,
   onOpenFinance,
   readOnly = false
@@ -327,6 +328,7 @@ export const ReportSummary = React.memo(function ReportSummary({
   isDateLoading?: boolean
   onDateRangeChange: (value: DateSelectorValue) => void
   expenseTotals: ExpenseSummaryTotals
+  expenseRows?: { id: string; type: string; description: string; amountCentavos: number }[]
   onOpenCollection?: (accountId: string) => void
   onOpenFinance?: (accountId: string) => void
   readOnly?: boolean
@@ -577,7 +579,57 @@ export const ReportSummary = React.memo(function ReportSummary({
     setOpenDialog(null)
   }
 
-  const hoverDetails = {
+  const expenseDetails = (type: string): React.ReactNode => {
+    const rows = expenseRows.filter((row) => row.type === type)
+    return rows.length > 0 ? (
+      <div className="grid min-w-56 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
+        {rows.map((row) => (
+          <React.Fragment key={row.id}>
+            <span className="min-w-0 truncate">{row.description}</span>
+            <span className="text-right tabular-nums">{money(row.amountCentavos)}</span>
+          </React.Fragment>
+        ))}
+      </div>
+    ) : undefined
+  }
+  const paymentDetails = snapshot.paymentEntries
+    .filter((entry) => entry.status === 'POSTED')
+    .reduce<Record<string, typeof snapshot.paymentEntries>>((groups, entry) => {
+      const entries = groups[entry.paymentMethodName] ?? []
+      entries.push(entry)
+      groups[entry.paymentMethodName] = entries
+      return groups
+    }, {})
+  const hoverDetails: Record<string, React.ReactNode> = {
+    expenses: expenseDetails('Company Expenses'),
+    drawings: expenseDetails('Drawings'),
+    purchases: expenseDetails('Purchases'),
+    receivables: expenseDetails('Receivables'),
+    income: snapshot.incomeEntries.some((entry) => entry.status === 'POSTED') && (
+      <div className="grid min-w-56 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
+        {snapshot.incomeEntries.filter((entry) => entry.status === 'POSTED').map((entry) => (
+          <React.Fragment key={entry.id}>
+            <span className="min-w-0 truncate">{entry.particular}</span>
+            <span className="text-right tabular-nums">{money(entry.amountCentavos)}</span>
+          </React.Fragment>
+        ))}
+      </div>
+    ),
+    ...Object.fromEntries(
+      Object.entries(paymentDetails).map(([method, entries]) => [
+        `payment:${method}`,
+        <div className="grid min-w-56 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
+          {entries.map((entry) => (
+            <React.Fragment key={entry.id}>
+              <span className="min-w-0 truncate">
+                {entry.payerName || entry.referenceNumber || entry.remarks || method}
+              </span>
+              <span className="text-right tabular-nums">{money(entry.amountCentavos)}</span>
+            </React.Fragment>
+          ))}
+        </div>
+      ])
+    ),
     collections: (
       <div className="grid min-w-56 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
         {snapshot.collectionDetails.map(({ id, name, amountCentavos, paymentMethodName }) => (
@@ -919,7 +971,9 @@ export const ReportSummary = React.memo(function ReportSummary({
                       <SummaryRow
                         key={row.label + Boolean(row.emphasis)}
                         {...row}
-                        hoverDetails={row.detail && hoverDetails[row.detail]}
+                        hoverDetails={row.detail === 'payments'
+                          ? hoverDetails[`payment:${row.label}`]
+                          : row.detail && hoverDetails[row.detail]}
                       />
                     ))}
                   </div>

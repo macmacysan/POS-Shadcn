@@ -19,10 +19,12 @@ export type PdfReportCharts = {
     month: string
     cashReceiptsCentavos: number
     expenseCentavos: number
+    drawingsCentavos: number
     operatingResultCentavos: number
   }>
   currentMonthCashReceiptsCentavos: number
   currentMonthExpenseCentavos: number
+  currentMonthDrawingsCentavos: number
   currentMonthOperatingResultCentavos: number
   overdueAccountCount: number
   overdueOutstandingCentavos: number

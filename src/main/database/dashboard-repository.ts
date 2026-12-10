@@ -335,7 +335,9 @@ export class DashboardRepository {
               AND (? IS NULL OR b.name = ?)
             GROUP BY month
          ), expense_totals AS (
-           SELECT strftime('%Y-%m', dr.business_date) AS month, SUM(e.amount_centavos) AS amount_centavos
+           SELECT strftime('%Y-%m', dr.business_date) AS month,
+                  SUM(CASE WHEN e.type <> 'Drawings' THEN e.amount_centavos ELSE 0 END) AS amount_centavos,
+                  SUM(CASE WHEN e.type = 'Drawings' THEN e.amount_centavos ELSE 0 END) AS drawings_centavos
              FROM expenses e
              JOIN daily_reports dr ON dr.id = e.report_id AND dr.status <> 'VOIDED'
              JOIN branches b ON b.id = dr.branch_id
@@ -346,7 +348,8 @@ export class DashboardRepository {
          )
          SELECT strftime('%Y-%m', months.month) AS month,
                 COALESCE(sales.amount_centavos, 0) AS cash_receipts_centavos,
-                COALESCE(expense_totals.amount_centavos, 0) AS expense_centavos
+                COALESCE(expense_totals.amount_centavos, 0) AS expense_centavos,
+                COALESCE(expense_totals.drawings_centavos, 0) AS drawings_centavos
            FROM months
            LEFT JOIN sales ON sales.month = strftime('%Y-%m', months.month)
            LEFT JOIN expense_totals ON expense_totals.month = strftime('%Y-%m', months.month)
@@ -363,7 +366,7 @@ export class DashboardRepository {
         businessDate,
         branch,
         branch
-      ) as Array<{ month: string; cash_receipts_centavos: number; expense_centavos: number }>
+      ) as Array<{ month: string; cash_receipts_centavos: number; expense_centavos: number; drawings_centavos: number }>
     const overdue = this.db
       .prepare(
         `SELECT COUNT(*) AS overdue_account_count,
@@ -395,7 +398,8 @@ export class DashboardRepository {
     }
     const currentMonth = monthlyCashFlow.at(-1) ?? {
       cash_receipts_centavos: 0,
-      expense_centavos: 0
+      expense_centavos: 0,
+      drawings_centavos: 0
     }
 
     return {
@@ -407,12 +411,17 @@ export class DashboardRepository {
         month: row.month,
         cashReceiptsCentavos: row.cash_receipts_centavos,
         expenseCentavos: row.expense_centavos,
-        operatingResultCentavos: row.cash_receipts_centavos - row.expense_centavos
+        drawingsCentavos: row.drawings_centavos,
+        operatingResultCentavos:
+          row.cash_receipts_centavos - row.expense_centavos - row.drawings_centavos
       })),
       currentMonthCashReceiptsCentavos: currentMonth.cash_receipts_centavos,
       currentMonthExpenseCentavos: currentMonth.expense_centavos,
+      currentMonthDrawingsCentavos: currentMonth.drawings_centavos,
       currentMonthOperatingResultCentavos:
-        currentMonth.cash_receipts_centavos - currentMonth.expense_centavos,
+        currentMonth.cash_receipts_centavos -
+        currentMonth.expense_centavos -
+        currentMonth.drawings_centavos,
       overdueAccountCount: overdue.overdue_account_count,
       overdueOutstandingCentavos: overdue.overdue_outstanding_centavos
     }

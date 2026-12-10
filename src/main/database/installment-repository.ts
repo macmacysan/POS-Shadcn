@@ -1663,12 +1663,13 @@ export class InstallmentRepository {
                   'Finance account added', f.grand_total_centavos, COALESCE(f.or_number, f.provider), f.balance_centavos, NULL,
                   f.id, f.id, trim(f.first_name || ' ' || f.last_name), f.branch
              FROM finance_accounts f
+            WHERE f.status != 'VOIDED'
            UNION ALL
            SELECT f.id || ':updated', f.updated_at, 'edited', 'finance',
                   'Finance account edited', f.grand_total_centavos, COALESCE(f.or_number, f.provider), f.balance_centavos, NULL,
                   f.id, f.id, trim(f.first_name || ' ' || f.last_name), f.branch
              FROM finance_accounts f
-            WHERE f.updated_at <> f.created_at
+            WHERE f.status != 'VOIDED' AND f.updated_at <> f.created_at
          )
          SELECT events.id, events.occurred_at AS occurredAt, events.action, events.source,
                  events.activity, events.amount_centavos AS amountCentavos,

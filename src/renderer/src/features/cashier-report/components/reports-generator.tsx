@@ -20,7 +20,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
-import { isVisibleInstallmentHistoryRecord } from '@/lib/installment-history'
 import type {
   ExpenseRecord,
   FinanceAccountRecord,
@@ -934,9 +933,7 @@ export function ReportsGenerator({
       if (sections?.includes('Activity History'))
         nextExcelSheets['Activity History'] = installmentHistory
           .filter(
-            (item) =>
-              isVisibleInstallmentHistoryRecord(item) &&
-              (branchFilter === 'All Branch' || item.branch === branchFilter)
+            (item) => branchFilter === 'All Branch' || item.branch === branchFilter
           )
           .map((item) => flattenExcelRecord(item))
       if (sections?.includes('Finance Accounts'))

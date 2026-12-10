@@ -89,6 +89,7 @@ export function adminPdfCharts(
       [
         'currentMonthCashReceiptsCentavos',
         'currentMonthExpenseCentavos',
+        'currentMonthDrawingsCentavos',
         'currentMonthOperatingResultCentavos',
         'overdueAccountCount',
         'overdueOutstandingCentavos'
@@ -98,6 +99,7 @@ export function adminPdfCharts(
         monthlyCashFlow: [],
         currentMonthCashReceiptsCentavos: 0,
         currentMonthExpenseCentavos: 0,
+        currentMonthDrawingsCentavos: 0,
         currentMonthOperatingResultCentavos: 0,
         overdueAccountCount: 0,
         overdueOutstandingCentavos: 0
@@ -111,7 +113,7 @@ export function adminPdfCharts(
     monthlyCashFlow: series(
       rows.flatMap((row) => row.monthlyCashFlow),
       'month',
-      ['cashReceiptsCentavos', 'expenseCentavos', 'operatingResultCentavos']
+      ['cashReceiptsCentavos', 'expenseCentavos', 'drawingsCentavos', 'operatingResultCentavos']
     )
   }
 }

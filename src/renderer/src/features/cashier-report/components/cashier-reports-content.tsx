@@ -86,7 +86,6 @@ import type { DateSelectorValue } from '@/../../components/reui/date-selector'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import {
-  isVisibleInstallmentHistoryRecord,
   type InstallmentHistoryRecord
 } from '@/lib/installment-history'
 import { cn } from '@/lib/utils'
@@ -1718,7 +1717,7 @@ export function CashierReportsContent({
       .then((records) => {
         if (requestVersion !== historyRequestVersionRef.current) return
         setHistoryRecords(
-          records.filter(isVisibleInstallmentHistoryRecord).map(installmentHistoryRow)
+          records.map(installmentHistoryRow)
         )
         setHistoryLoadState({ isLoading: false })
       })
@@ -2255,6 +2254,7 @@ export function CashierReportsContent({
             isDateLoading={isDateLoading}
             onDateRangeChange={changeDateRange}
             expenseTotals={expenseQuery.expenseTotals}
+            expenseRows={expenseQuery.rows}
             onOpenCollection={onOpenCollection}
             onOpenFinance={onOpenFinance}
             readOnly={isAdmin}
@@ -2426,6 +2426,7 @@ export function CashierReportsContent({
                 isDateLoading={isDateLoading}
                 onDateRangeChange={changeDateRange}
                 expenseTotals={expenseQuery.expenseTotals}
+                expenseRows={expenseQuery.rows}
                 onOpenCollection={onOpenCollection}
                 onOpenFinance={onOpenFinance}
                 readOnly={isAdmin}
