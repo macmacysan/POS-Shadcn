@@ -1404,17 +1404,12 @@ export function AccountRecordsWorkspace({
         })
       if (
         row.contractStatus === 'ACTIVE' &&
-        row.accountStatus === 'ACTIVE' &&
-        row.meta.outstandingBalance === 0
+        row.accountStatus === 'ACTIVE'
       )
         actions.push({
           id: 'close',
           label: 'Close Account',
-          onSelect: () => {
-            if (view === 'active' && row.meta.status === 'fully-paid' &&
-              !window.confirm(`Set ${formatAccountName(row.account)} to closed?`)) return
-            openTransition('close', row)
-          },
+          onSelect: () => openTransition('close', row),
           destructive: true
         })
       if (row.accountStatus === 'ACTIVE')
@@ -2188,7 +2183,9 @@ export function AccountRecordsWorkspace({
             <DialogDescription>
               {promptedPaidAccount && !transition
                 ? `${formatAccountName(promptedPaidAccount.account)} is fully paid. Would you like to set this account to closed?`
-                : 'Enter a reason for this status change.'}
+                : transition?.kind === 'close' && (transition.row.meta.outstandingBalance ?? 0) > 0
+                  ? `This account has an outstanding balance of ${formatHistoryMoney(transition.row.meta.outstandingBalance)}. It can be closed only when all earlier installments are fully paid and the final installment has a partial payment. Closing it will not clear the balance. Enter a reason for this status change.`
+                  : 'Enter a reason for this status change.'}
             </DialogDescription>
           </DialogHeader>
           {transition ? <FieldGroup>

@@ -1009,10 +1009,8 @@ export class InstallmentRepository {
       const contract = this.db
         .prepare(
           `SELECT c.id, c.account_id, c.status, c.total_payable_centavos,
-                  COALESCE(SUM(CASE WHEN p.status = 'POSTED' THEN COALESCE(pa.allocated_amount_centavos, p.amount_centavos) ELSE 0 END), 0) + c.down_payment_applied_centavos AS paid
+                  c.first_due_date, c.payment_frequency, c.terms
              FROM installment_contracts c
-             LEFT JOIN in_house_payments p ON p.contract_id = c.id
-             LEFT JOIN installment_payment_allocations pa ON pa.payment_id = p.id
             WHERE c.account_id = ? AND (? IS NULL OR c.id = ?)
             GROUP BY c.id
             ORDER BY c.created_at DESC
@@ -1024,14 +1022,53 @@ export class InstallmentRepository {
             account_id: string
             status: string
             total_payable_centavos: number
-            paid: number
+            first_due_date: string
+            payment_frequency: string
+            terms: string
           }
         | undefined
       if (!contract) throw new AppError('NOT_FOUND', 'Installment contract was not found.')
       if (contract.status !== 'ACTIVE')
         throw new AppError('CONFLICT', 'Only active contracts can be closed.')
-      if (contract.paid < contract.total_payable_centavos)
-        throw new AppError('CONFLICT', 'The contract must have a zero balance before closing.')
+
+      this.ensureSchedules(
+        contract.id,
+        contract.first_due_date,
+        contract.payment_frequency,
+        contract.terms,
+        contract.total_payable_centavos
+      )
+      const schedules = this.db
+        .prepare(
+          `SELECT s.installment_number, s.due_amount_centavos,
+                  COALESCE(SUM(CASE WHEN p.status = 'POSTED' THEN pa.allocated_amount_centavos ELSE 0 END), 0)
+                    AS paid_amount_centavos
+             FROM in_house_schedules s
+             LEFT JOIN installment_payment_allocations pa ON pa.schedule_id = s.id
+             LEFT JOIN in_house_payments p ON p.id = pa.payment_id
+            WHERE s.contract_id = ? AND s.status != 'WAIVED'
+              AND s.is_restructured = 0 AND s.is_service = 0
+            GROUP BY s.id
+            ORDER BY s.installment_number`
+        )
+        .all(contract.id) as Array<{
+          installment_number: number
+          due_amount_centavos: number
+          paid_amount_centavos: number
+        }>
+      const unpaidSchedules = schedules.filter(
+        (schedule) => schedule.paid_amount_centavos < schedule.due_amount_centavos
+      )
+      const lastScheduleNumber = schedules.at(-1)?.installment_number
+      const hasOnlyFinalPartialBalance =
+        unpaidSchedules.length === 1 &&
+        unpaidSchedules[0].installment_number === lastScheduleNumber &&
+        unpaidSchedules[0].paid_amount_centavos > 0
+      if (unpaidSchedules.length > 0 && !hasOnlyFinalPartialBalance)
+        throw new AppError(
+          'CONFLICT',
+          'An account can only be closed when all installments except the final installment are fully paid, and the final installment has a partial payment.'
+        )
 
       this.db
         .prepare(
