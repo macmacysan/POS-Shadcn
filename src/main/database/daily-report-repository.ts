@@ -682,7 +682,7 @@ export class DailyReportRepository {
     return row ? reportRecord(row) : null
   }
 
-  listIncome(request: IncomeListRequest): IncomeEntryRecord[] {
+  listIncome(request: IncomeListRequest, businessDates = false): IncomeEntryRecord[] {
     const where = ['1 = 1']
     const params: Record<string, string> = {}
     if (request.dailyReportId) {
@@ -694,11 +694,19 @@ export class DailyReportRepository {
       params.branch = request.branch
     }
     if (request.dateFrom) {
-      where.push('transaction_date >= @dateFrom')
+      where.push(
+        businessDates
+          ? 'daily_report_id IN (SELECT id FROM daily_reports WHERE business_date >= @dateFrom)'
+          : 'transaction_date >= @dateFrom'
+      )
       params.dateFrom = request.dateFrom
     }
     if (request.dateTo) {
-      where.push('transaction_date <= @dateTo')
+      where.push(
+        businessDates
+          ? 'daily_report_id IN (SELECT id FROM daily_reports WHERE business_date <= @dateTo)'
+          : 'transaction_date <= @dateTo'
+      )
       params.dateTo = request.dateTo
     }
     if (request.status) {
@@ -862,7 +870,10 @@ export class DailyReportRepository {
     return incomeRecord(voidEntry())
   }
 
-  listPayments(request: DailyReportPaymentListRequest): DailyReportPaymentEntryRecord[] {
+  listPayments(
+    request: DailyReportPaymentListRequest,
+    businessDates = false
+  ): DailyReportPaymentEntryRecord[] {
     const where = ['1 = 1']
     const params: Record<string, string> = {}
     if (request.dailyReportId) {
@@ -874,11 +885,19 @@ export class DailyReportRepository {
       params.branch = request.branch
     }
     if (request.dateFrom) {
-      where.push('transaction_date >= @dateFrom')
+      where.push(
+        businessDates
+          ? 'daily_report_id IN (SELECT id FROM daily_reports WHERE business_date >= @dateFrom)'
+          : 'transaction_date >= @dateFrom'
+      )
       params.dateFrom = request.dateFrom
     }
     if (request.dateTo) {
-      where.push('transaction_date <= @dateTo')
+      where.push(
+        businessDates
+          ? 'daily_report_id IN (SELECT id FROM daily_reports WHERE business_date <= @dateTo)'
+          : 'transaction_date <= @dateTo'
+      )
       params.dateTo = request.dateTo
     }
     if (request.status) {
@@ -1161,7 +1180,8 @@ export class DailyReportRepository {
   rangeSnapshot(
     branchId: string,
     dateFrom: string,
-    dateTo: string
+    dateTo: string,
+    localOnly = false
   ): DailyReportRangeSnapshotResponse {
     const reportRows = this.db
       .prepare(
@@ -1171,102 +1191,13 @@ export class DailyReportRepository {
       )
       .all(branchId, dateFrom, dateTo) as Array<{ id: string }>
     const snapshots = reportRows.map((row) => this.snapshot(row.id))
-    const finalSnapshot = snapshots.at(-1)
-    if (!finalSnapshot)
-      throw new AppError('NOT_FOUND', 'No daily reports were found for the selected date range.')
-
-    const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0)
-    const receiptTotals = [
-      ...snapshots
-        .flatMap((snapshot) => snapshot.receiptTotals)
-        .reduce((groups, item) => {
-          const existing = groups.get(item.receiptTypeId)
-          groups.set(
-            item.receiptTypeId,
-            existing
-              ? {
-                  ...existing,
-                  quantity: existing.quantity + item.quantity,
-                  amountCentavos: existing.amountCentavos + item.amountCentavos
-                }
-              : item
-          )
-          return groups
-        }, new Map<string, DailyReceiptTotalRecord>())
-        .values()
-    ]
-    const deductions = [
-      ...snapshots
-        .flatMap((snapshot) => snapshot.deductions)
-        .reduce((groups, item) => {
-          const existing = groups.get(item.deductionTypeId)
-          groups.set(
-            item.deductionTypeId,
-            existing
-              ? { ...existing, amountCentavos: existing.amountCentavos + item.amountCentavos }
-              : item
-          )
-          return groups
-        }, new Map<string, DailyReportDeductionRecord>())
-        .values()
-    ]
-    const cashCounts = [
-      ...snapshots
-        .flatMap((snapshot) => snapshot.cashCounts)
-        .reduce((groups, item) => {
-          const existing = groups.get(item.denominationId)
-          groups.set(
-            item.denominationId,
-            existing ? { ...existing, quantity: existing.quantity + item.quantity } : item
-          )
-          return groups
-        }, new Map<string, DailyReportCashCountRecord>())
-        .values()
-    ]
-    const mergedById = <T extends { id: string }>(items: T[]): T[] => [
-      ...new Map(items.map((item) => [item.id, item])).values()
-    ]
-    const cashRemittedValues = snapshots
-      .map((snapshot) => snapshot.report.cashRemittedCentavos)
-      .filter((value): value is number => value !== null)
-
-    return {
-      ...finalSnapshot,
-      expenseTotals: new ExpenseRepository(this.db).findSummaryTotals(
-        reportRows.map((row) => row.id)
-      ),
-      report: {
-        ...finalSnapshot.report,
-        openingCashCentavos: sum(snapshots.map((snapshot) => snapshot.report.openingCashCentavos)),
-        cashRemittedCentavos: cashRemittedValues.length ? sum(cashRemittedValues) : null
-      },
-      receiptTotals,
-      incomeEntries: snapshots.flatMap((snapshot) => snapshot.incomeEntries),
-      paymentEntries: snapshots.flatMap((snapshot) => snapshot.paymentEntries),
-      cashOutEntries: snapshots.flatMap((snapshot) => snapshot.cashOutEntries),
-      deductions,
-      cashCounts,
-      receiptTypes: mergedById(snapshots.flatMap((snapshot) => snapshot.receiptTypes)),
-      deductionTypes: mergedById(snapshots.flatMap((snapshot) => snapshot.deductionTypes)),
-      cashDenominations: mergedById(snapshots.flatMap((snapshot) => snapshot.cashDenominations)),
-      collectionDetails: snapshots.flatMap((snapshot) => snapshot.collectionDetails),
-      financeDownDetails: snapshots.flatMap((snapshot) => snapshot.financeDownDetails),
-      financeBalanceDetails: finalSnapshot.financeBalanceDetails,
-      legacyExpenseCashOutCentavos: sum(
-        snapshots.map((snapshot) => snapshot.legacyExpenseCashOutCentavos)
-      ),
-      nonCashCollectionCentavos: sum(
-        snapshots.map((snapshot) => snapshot.nonCashCollectionCentavos)
-      ),
-      cashPaymentCentavos: sum(snapshots.map((snapshot) => snapshot.cashPaymentCentavos)),
-      cashCollectionsCentavos: sum(snapshots.map((snapshot) => snapshot.cashCollectionsCentavos)),
-      otherIncomeCentavos: sum(snapshots.map((snapshot) => snapshot.otherIncomeCentavos)),
-      financeDownCentavos: sum(snapshots.map((snapshot) => snapshot.financeDownCentavos)),
-      financeBalanceCentavos: finalSnapshot.financeBalanceCentavos,
-      expectedCashCentavos: sum(snapshots.map((snapshot) => snapshot.expectedCashCentavos)),
-      physicalCashCentavos: sum(snapshots.map((snapshot) => snapshot.physicalCashCentavos)),
-      cashVarianceCentavos: sum(snapshots.map((snapshot) => snapshot.cashVarianceCentavos))
-    }
+    return combineReportSnapshots(
+      snapshots,
+      new ExpenseRepository(this.db).findSummaryTotals(
+        reportRows.map((row) => row.id),
+        localOnly
+      )
+    )
   }
 
   snapshot(dailyReportId: string): DailyReportSnapshotResponse {
@@ -1393,7 +1324,8 @@ export class DailyReportRepository {
                 f.downpayment_centavos AS amountCentavos
            FROM finance_accounts f
            JOIN branches b ON b.name = f.branch
-          WHERE COALESCE(f.paid_date, f.date_released) = ? AND b.id = ?
+          WHERE f.status = 'POSTED'
+            AND COALESCE(f.paid_date, f.date_released) = ? AND b.id = ?
           ORDER BY name, f.id`
       )
       .all(report.businessDate, report.branchId) as Array<{
@@ -1408,7 +1340,8 @@ export class DailyReportRepository {
                 f.balance_centavos AS amountCentavos
            FROM finance_accounts f
            JOIN branches b ON b.name = f.branch
-          WHERE COALESCE(f.paid_date, f.date_released) = ? AND b.id = ?
+          WHERE f.status = 'POSTED'
+            AND COALESCE(f.paid_date, f.date_released) = ? AND b.id = ?
           ORDER BY name, f.id`
       )
       .all(report.businessDate, report.branchId) as Array<{
@@ -1447,11 +1380,13 @@ export class DailyReportRepository {
                       FROM finance_accounts f
                       JOIN branches finance_branch ON finance_branch.name = f.branch
                      WHERE COALESCE(f.paid_date, f.date_released) = ?
+                       AND f.status = 'POSTED'
                        AND finance_branch.id = report.branch_id), 0) AS finance_down_centavos,
           COALESCE((SELECT SUM(f.balance_centavos)
                       FROM finance_accounts f
                       JOIN branches finance_branch ON finance_branch.name = f.branch
                      WHERE COALESCE(f.paid_date, f.date_released) = ?
+                       AND f.status = 'POSTED'
                        AND finance_branch.id = report.branch_id), 0) AS finance_balance_centavos,
           COALESCE((SELECT SUM(p.amount_centavos + p.penalty_centavos)
                       FROM in_house_payments p
@@ -1473,6 +1408,7 @@ export class DailyReportRepository {
                         FROM finance_accounts f JOIN branches finance_branch ON finance_branch.name = f.branch
                        WHERE COALESCE(f.paid_date, f.date_released) = report.business_date
                          AND finance_branch.id = report.branch_id
+                         AND f.status = 'POSTED'
                          AND f.payment_method NOT IN ('Cash', 'GCash')), 0)
             AS non_cash_collection_centavos,
           COALESCE((SELECT SUM(CASE WHEN m.code = 'CASH' THEN e.amount_centavos ELSE 0 END)
@@ -1495,9 +1431,9 @@ export class DailyReportRepository {
         dailyReportId,
         dailyReportId,
         dailyReportId,
-        report.businessDate,
-        report.businessDate,
         dailyReportId,
+        report.businessDate,
+        report.businessDate,
         dailyReportId,
         dailyReportId
       ) as {
@@ -1554,5 +1490,103 @@ export class DailyReportRepository {
       physicalCashCentavos: totals.physical_cash_centavos,
       cashVarianceCentavos: totals.physical_cash_centavos - expectedCashCentavos
     }
+  }
+}
+
+export function combineReportSnapshots(
+  snapshots: DailyReportSnapshotResponse[],
+  expenseTotals: DailyReportRangeSnapshotResponse['expenseTotals']
+): DailyReportRangeSnapshotResponse {
+  const finalSnapshot = snapshots.at(-1)
+  if (!finalSnapshot)
+    throw new AppError('NOT_FOUND', 'No daily reports were found for the selected date range.')
+
+  const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0)
+  const receiptTotals = [
+    ...snapshots
+      .flatMap((snapshot) => snapshot.receiptTotals)
+      .reduce((groups, item) => {
+        const existing = groups.get(item.receiptTypeId)
+        groups.set(
+          item.receiptTypeId,
+          existing
+            ? {
+                ...existing,
+                quantity: existing.quantity + item.quantity,
+                amountCentavos: existing.amountCentavos + item.amountCentavos
+              }
+            : item
+        )
+        return groups
+      }, new Map<string, DailyReceiptTotalRecord>())
+      .values()
+  ]
+  const deductions = [
+    ...snapshots
+      .flatMap((snapshot) => snapshot.deductions)
+      .reduce((groups, item) => {
+        const existing = groups.get(item.deductionTypeId)
+        groups.set(
+          item.deductionTypeId,
+          existing
+            ? { ...existing, amountCentavos: existing.amountCentavos + item.amountCentavos }
+            : item
+        )
+        return groups
+      }, new Map<string, DailyReportDeductionRecord>())
+      .values()
+  ]
+  const cashCounts = [
+    ...snapshots
+      .flatMap((snapshot) => snapshot.cashCounts)
+      .reduce((groups, item) => {
+        const existing = groups.get(item.denominationId)
+        groups.set(
+          item.denominationId,
+          existing ? { ...existing, quantity: existing.quantity + item.quantity } : item
+        )
+        return groups
+      }, new Map<string, DailyReportCashCountRecord>())
+      .values()
+  ]
+  const mergedById = <T extends { id: string }>(items: T[]): T[] => [
+    ...new Map(items.map((item) => [item.id, item])).values()
+  ]
+  const cashRemittedValues = snapshots
+    .map((snapshot) => snapshot.report.cashRemittedCentavos)
+    .filter((value): value is number => value !== null)
+
+  return {
+    ...finalSnapshot,
+    expenseTotals: expenseTotals,
+    report: {
+      ...finalSnapshot.report,
+      openingCashCentavos: sum(snapshots.map((snapshot) => snapshot.report.openingCashCentavos)),
+      cashRemittedCentavos: cashRemittedValues.length ? sum(cashRemittedValues) : null
+    },
+    receiptTotals,
+    incomeEntries: snapshots.flatMap((snapshot) => snapshot.incomeEntries),
+    paymentEntries: snapshots.flatMap((snapshot) => snapshot.paymentEntries),
+    cashOutEntries: snapshots.flatMap((snapshot) => snapshot.cashOutEntries),
+    deductions,
+    cashCounts,
+    receiptTypes: mergedById(snapshots.flatMap((snapshot) => snapshot.receiptTypes)),
+    deductionTypes: mergedById(snapshots.flatMap((snapshot) => snapshot.deductionTypes)),
+    cashDenominations: mergedById(snapshots.flatMap((snapshot) => snapshot.cashDenominations)),
+    collectionDetails: snapshots.flatMap((snapshot) => snapshot.collectionDetails),
+    financeDownDetails: snapshots.flatMap((snapshot) => snapshot.financeDownDetails),
+    financeBalanceDetails: finalSnapshot.financeBalanceDetails,
+    legacyExpenseCashOutCentavos: sum(
+      snapshots.map((snapshot) => snapshot.legacyExpenseCashOutCentavos)
+    ),
+    nonCashCollectionCentavos: sum(snapshots.map((snapshot) => snapshot.nonCashCollectionCentavos)),
+    cashPaymentCentavos: sum(snapshots.map((snapshot) => snapshot.cashPaymentCentavos)),
+    cashCollectionsCentavos: sum(snapshots.map((snapshot) => snapshot.cashCollectionsCentavos)),
+    otherIncomeCentavos: sum(snapshots.map((snapshot) => snapshot.otherIncomeCentavos)),
+    financeDownCentavos: sum(snapshots.map((snapshot) => snapshot.financeDownCentavos)),
+    financeBalanceCentavos: finalSnapshot.financeBalanceCentavos,
+    expectedCashCentavos: sum(snapshots.map((snapshot) => snapshot.expectedCashCentavos)),
+    physicalCashCentavos: sum(snapshots.map((snapshot) => snapshot.physicalCashCentavos)),
+    cashVarianceCentavos: sum(snapshots.map((snapshot) => snapshot.cashVarianceCentavos))
   }
 }

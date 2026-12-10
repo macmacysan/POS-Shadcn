@@ -470,7 +470,7 @@ export class GoogleSheetSyncService {
     sheet: 'Records',
     onlyBlacklisted = false
   ): Promise<InstallmentListResult> {
-    this.auth.requireCashierWorkspace()
+    this.auth.requireSession()
     const rows = this.database
       .prepare(
         'SELECT payload_json, source_branch FROM google_sheet_branch_cache WHERE sheet_name = ? AND source_branch <> ?'

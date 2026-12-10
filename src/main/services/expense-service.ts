@@ -1,3 +1,4 @@
+import { GoogleDriveSnapshotService } from './google-drive-snapshot-service'
 import type {
   ExpenseCreateInput,
   ExpenseListRequest,
@@ -10,12 +11,16 @@ import { AppError } from '../database/errors'
 export class ExpenseService {
   constructor(
     private readonly repository: ExpenseRepository,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly snapshots?: GoogleDriveSnapshotService,
+    private readonly cachedRepository?: ExpenseRepository
   ) {}
 
   list(request: ExpenseListRequest) {
-    const user = this.auth.requireCashierWorkspace()
-    return this.repository.findPage({
+    const user = this.auth.requireSession()
+    return (
+      user.role === 'ADMIN' ? (this.cachedRepository ?? this.repository) : this.repository
+    ).findPage({
       ...request,
       includeVoided: request.includeVoided,
       branch:
@@ -26,7 +31,13 @@ export class ExpenseService {
   }
 
   getById(id: string) {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots)
+      return (
+        this.snapshots
+          .readBranches(undefined, (db) => new ExpenseRepository(db).findById(id))
+          .find(Boolean) ?? null
+      )
     const record = this.repository.findById(id)
     if (!record) return null
     if (user.role !== 'ADMIN' && record.branch !== this.repository.branchNameForId(user.branchId)) {
@@ -68,7 +79,7 @@ export class ExpenseService {
   }
 
   summaryTotals(reportId: string) {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
     if (user.role !== 'ADMIN')
       this.auth.requireOwnBranch(
         this.repository.branchIdForReport(reportId),

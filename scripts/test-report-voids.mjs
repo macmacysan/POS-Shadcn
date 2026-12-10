@@ -11,6 +11,7 @@ const compile = [
   resolve(root, 'src/main/database/migrations.ts'),
   resolve(root, 'src/main/database/user-repository.ts'),
   resolve(root, 'src/main/database/expense-repository.ts'),
+  resolve(root, 'src/main/database/finance-account-repository.ts'),
   resolve(root, 'src/main/database/daily-report-repository.ts'),
   resolve(root, 'src/main/services/auth-service.ts'),
   resolve(root, 'src/main/services/expense-service.ts'),
@@ -43,6 +44,9 @@ try {
   )
   const { UserRepository } = require(resolve(output, 'main/database/user-repository.js'))
   const { ExpenseRepository } = require(resolve(output, 'main/database/expense-repository.js'))
+  const { FinanceAccountRepository } = require(
+    resolve(output, 'main/database/finance-account-repository.js')
+  )
   const { DailyReportRepository } = require(
     resolve(output, 'main/database/daily-report-repository.js')
   )
@@ -60,6 +64,7 @@ try {
   runMigrations(db)
   const users = new UserRepository(db)
   const expenses = new ExpenseRepository(db)
+  const financeAccounts = new FinanceAccountRepository(db)
   const dailyReports = new DailyReportRepository(db)
   const auth = new AuthService(users)
   const expenseService = new ExpenseService(expenses, auth)
@@ -88,6 +93,27 @@ try {
     },
     cashier.id
   )
+  const financeAccount = financeAccounts.create(
+    {
+      branch: 'Tinambac',
+      provider: 'Home Credit',
+      dateReleased: '2026-08-27',
+      termsMonths: 6,
+      lastName: 'Voided',
+      firstName: 'Finance',
+      items: [{ item: 'Test item', quantity: 1, itemPriceCentavos: 200000 }],
+      downpaymentCentavos: 175500,
+      paymentMethod: 'Cash'
+    },
+    cashier.id
+  )
+  assert.equal(dailyReports.snapshot(report.id).financeDownCentavos, 175500)
+  financeAccounts.void([financeAccount.id], cashier.id, 'Entered in error')
+  const snapshotAfterFinanceVoid = dailyReports.snapshot(report.id)
+  assert.equal(snapshotAfterFinanceVoid.financeDownCentavos, 0)
+  assert.equal(snapshotAfterFinanceVoid.financeBalanceCentavos, 0)
+  assert.equal(snapshotAfterFinanceVoid.financeDownDetails.length, 0)
+  assert.equal(snapshotAfterFinanceVoid.financeBalanceDetails.length, 0)
   const nextReport = dailyReports.resolveActive(
     {
       branchId: cashier.branchId,

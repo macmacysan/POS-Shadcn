@@ -58,7 +58,15 @@ export const crossBranchPaymentReceiptSchema = z.object({
   message: z.string().max(300).optional()
 })
 export type CrossBranchPaymentReceipt = z.infer<typeof crossBranchPaymentReceiptSchema>
+export type BranchSnapshotStatus = {
+  branch: GoogleSyncBranch
+  state: 'current' | 'stale' | 'unavailable'
+  lastSuccessfulRefresh: string | null
+}
+
 export const googleSyncIpcChannels = {
+  status: 'google-sync:status',
+  refreshAll: 'google-sync:refresh-all',
   sync: 'google-sync:branch',
   progress: 'google-sync:progress',
   paymentReceived: 'google-sync:payment-received',
@@ -67,6 +75,8 @@ export const googleSyncIpcChannels = {
 } as const
 export type GoogleSyncApi = {
   googleSync: {
+    status(): Promise<BranchSnapshotStatus[]>
+    refreshAll(): Promise<BranchSnapshotStatus[]>
     sync(request: { branch: GoogleSyncBranch }): Promise<GoogleSyncResponse>
     onProgress(listener: (progress: GoogleSyncProgress) => void): () => void
     onPaymentReceived(listener: (receipt: CrossBranchPaymentReceipt) => void): () => void

@@ -284,24 +284,33 @@ app.whenReady().then(async () => {
     registerInstallmentRulesIpc(
       new InstallmentRulesService(new InstallmentRulesRepository(database), authService)
     )
-    registerExpenseIpc(new ExpenseService(new ExpenseRepository(database), authService), () =>
-      googleSync.queueActiveBranchUpload()
-    )
-    registerReportIpc(new ReportService(new ReportRepository(database), authService), () =>
-      googleSync.queueActiveBranchUpload()
-    )
-    registerDailyReportIpc(
-      new DailyReportService(new DailyReportRepository(database), authService),
+    registerExpenseIpc(
+      new ExpenseService(
+        new ExpenseRepository(database),
+        authService,
+        googleSync,
+        new ExpenseRepository(database, true)
+      ),
       () => googleSync.queueActiveBranchUpload()
     )
-    registerDashboardIpc(new DashboardService(new DashboardRepository(database), authService))
+    registerReportIpc(
+      new ReportService(new ReportRepository(database), authService, googleSync),
+      () => googleSync.queueActiveBranchUpload()
+    )
+    registerDailyReportIpc(
+      new DailyReportService(new DailyReportRepository(database), authService, googleSync),
+      () => googleSync.queueActiveBranchUpload()
+    )
+    registerDashboardIpc(
+      new DashboardService(new DashboardRepository(database), authService, googleSync)
+    )
     registerInstallmentIpc(
-      new InstallmentService(installmentRepository, authService, crossBranchRelay),
+      new InstallmentService(installmentRepository, authService, crossBranchRelay, googleSync),
       authService,
       () => googleSync.queueActiveBranchUpload()
     )
     registerFinanceAccountIpc(
-      new FinanceAccountService(new FinanceAccountRepository(database), authService),
+      new FinanceAccountService(new FinanceAccountRepository(database), authService, googleSync),
       authService,
       () => googleSync.queueActiveBranchUpload()
     )
@@ -314,7 +323,10 @@ app.whenReady().then(async () => {
     registerAuthIpc(
       authService,
       async (user) => {
-        if (user.role === 'ADMIN') return
+        if (user.role === 'ADMIN') {
+          await googleSync.refreshAll()
+          return
+        }
         void crossBranchRelay.sync().catch(() => undefined)
         if (initialRecoveryRequired) return
         onlineBackupRevisions.queueDailyRevision(
@@ -356,7 +368,8 @@ app.whenReady().then(async () => {
         new AuditRepository(database),
         new ExpenseRepository(database),
         new DailyReportRepository(database),
-        authService
+        authService,
+        googleSync
       )
     )
     registerWindowIpc()

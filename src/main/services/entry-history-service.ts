@@ -1,3 +1,4 @@
+import { GoogleDriveSnapshotService } from './google-drive-snapshot-service'
 import type { EntryHistoryListRequest } from '../../shared/contracts'
 import { AppError } from '../database/errors'
 import { AuditRepository } from '../database/audit-repository'
@@ -10,11 +11,20 @@ export class EntryHistoryService {
     private readonly audit: AuditRepository,
     private readonly expenses: ExpenseRepository,
     private readonly reports: DailyReportRepository,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly snapshots?: GoogleDriveSnapshotService
   ) {}
 
   list(request: EntryHistoryListRequest) {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots)
+      return {
+        rows: this.snapshots
+          .readBranches(undefined, (db) =>
+            new AuditRepository(db).list(request.entityType, request.entityId)
+          )
+          .flat()
+      }
     const reportId =
       request.entityType === 'EXPENSE'
         ? this.expenses.reportId(request.entityId)

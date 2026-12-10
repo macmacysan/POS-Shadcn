@@ -1,3 +1,5 @@
+import { FinanceAccountRepository } from '../database/finance-account-repository'
+import { GoogleDriveSnapshotService } from './google-drive-snapshot-service'
 import type {
   FinanceAccountCreateRequest,
   FinanceAccountUnvoidRequest,
@@ -14,7 +16,10 @@ type FinanceRepository = {
   list(
     request: FinanceAccountListRequest
   ): Promise<FinanceAccountListResult> | FinanceAccountListResult
-  create(request: FinanceAccountCreateRequest, actorUserId: string): Promise<FinanceAccountRecord> | FinanceAccountRecord
+  create(
+    request: FinanceAccountCreateRequest,
+    actorUserId: string
+  ): Promise<FinanceAccountRecord> | FinanceAccountRecord
   update(request: FinanceAccountUpdateRequest): Promise<FinanceAccountRecord> | FinanceAccountRecord
   void(ids: readonly string[], actorUserId: string, reason: string): Promise<void> | void
   unvoid(ids: readonly string[], actorUserId: string): Promise<void> | void
@@ -30,21 +35,35 @@ type FinanceRepository = {
 export class FinanceAccountService {
   constructor(
     private readonly repository: FinanceRepository,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly snapshots?: GoogleDriveSnapshotService
   ) {}
 
   async list(request: FinanceAccountListRequest): Promise<FinanceAccountListResult> {
-    this.auth.requireCashierWorkspace()
+    if (this.auth.requireSession().role === 'ADMIN' && this.snapshots)
+      return {
+        rows: this.snapshots
+          .readBranches(
+            request.branch,
+            (db, branch) => new FinanceAccountRepository(db).list({ ...request, branch }).rows
+          )
+          .flat()
+      }
     const local = await this.repository.list({
       ...request,
       includeVoided: request.includeVoided
     })
     const cached = (await this.repository.listGoogleCache?.())?.rows ?? []
-    const rows = [...new Map([...cached, ...local.rows].map((row) => [row.id, row])).values()].filter(
+    const rows = [
+      ...new Map([...cached, ...local.rows].map((row) => [row.id, row])).values()
+    ].filter(
       (row) =>
         (!request.branch || row.branch === request.branch) &&
         (request.includeVoided || row.status === 'POSTED') &&
-        (!request.search || `${row.branch} ${row.provider} ${row.lastName} ${row.firstName}`.toLowerCase().includes(request.search.toLowerCase()))
+        (!request.search ||
+          `${row.branch} ${row.provider} ${row.lastName} ${row.firstName}`
+            .toLowerCase()
+            .includes(request.search.toLowerCase()))
     )
     return { rows }
   }

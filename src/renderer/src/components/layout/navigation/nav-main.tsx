@@ -239,54 +239,59 @@ export function NavMain({
   overdueCount?: number
   unpaidFinanceCount?: number
 }): React.JSX.Element {
-  const items = navigation.navMain.map((item) => {
-    if (item.title === 'Dashboard')
-      return { ...item, isActive: activeView === 'dashboard', onClick: onDashboard }
-    if (item.title === 'Cashier reports')
-      return { ...item, isActive: activeView === 'cashier-reports', onClick: onCashierReports }
-    if (item.title === 'Report')
-      return { ...item, isActive: activeView === 'report', onClick: onReport }
-    if (item.title === 'Calendar')
-      return { ...item, isActive: activeView === 'calendar', onClick: onCalendar }
-    if (!isNavGroup(item)) return item
-    if (item.title === 'In-house')
-      return {
-        ...item,
-        isActive: activeView.startsWith('in-house-'),
-        children: item.children.map((entry) =>
-          entry.title === 'Records'
-            ? { ...entry, isActive: activeView === 'in-house-accounts', onClick: onAllAccounts }
-            : entry.title === 'Active'
-              ? {
-                  ...entry,
-                  isActive: activeView === 'in-house-active-accounts',
-                  badge: overdueCount,
-                  onClick: onActiveAccounts
-                }
-              : entry.title === 'Closed'
+  const items = navigation.navMain
+    .filter(
+      (item) =>
+        (item.title !== 'Dashboard' || onDashboard) && (item.title !== 'Calendar' || onCalendar)
+    )
+    .map((item) => {
+      if (item.title === 'Dashboard')
+        return { ...item, isActive: activeView === 'dashboard', onClick: onDashboard }
+      if (item.title === 'Cashier reports')
+        return { ...item, isActive: activeView === 'cashier-reports', onClick: onCashierReports }
+      if (item.title === 'Report')
+        return { ...item, isActive: activeView === 'report', onClick: onReport }
+      if (item.title === 'Calendar')
+        return { ...item, isActive: activeView === 'calendar', onClick: onCalendar }
+      if (!isNavGroup(item)) return item
+      if (item.title === 'In-house')
+        return {
+          ...item,
+          isActive: activeView.startsWith('in-house-'),
+          children: item.children.map((entry) =>
+            entry.title === 'Records'
+              ? { ...entry, isActive: activeView === 'in-house-accounts', onClick: onAllAccounts }
+              : entry.title === 'Active'
                 ? {
                     ...entry,
-                    isActive: activeView === 'in-house-closed-accounts',
-                    onClick: onClosedAccounts
+                    isActive: activeView === 'in-house-active-accounts',
+                    badge: overdueCount,
+                    onClick: onActiveAccounts
                   }
-                : {
-                    ...entry,
-                    isActive: activeView === 'in-house-blacklisted-accounts',
-                    onClick: onBlacklistedAccounts
-                  }
-        )
-      }
-    return {
-      ...item,
-      isActive: activeView === 'finance-accounts',
-      children: item.children.map((entry) => ({
-        ...entry,
+                : entry.title === 'Closed'
+                  ? {
+                      ...entry,
+                      isActive: activeView === 'in-house-closed-accounts',
+                      onClick: onClosedAccounts
+                    }
+                  : {
+                      ...entry,
+                      isActive: activeView === 'in-house-blacklisted-accounts',
+                      onClick: onBlacklistedAccounts
+                    }
+          )
+        }
+      return {
+        ...item,
         isActive: activeView === 'finance-accounts',
-        badge: unpaidFinanceCount,
-        onClick: onFinanceAccounts
-      }))
-    }
-  }) as NavItem[]
+        children: item.children.map((entry) => ({
+          ...entry,
+          isActive: activeView === 'finance-accounts',
+          badge: unpaidFinanceCount,
+          onClick: onFinanceAccounts
+        }))
+      }
+    }) as NavItem[]
 
   return (
     <SidebarGroup>

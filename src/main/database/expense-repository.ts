@@ -75,12 +75,14 @@ function mapExpense(row: ExpenseRow): ExpenseRecord {
 }
 
 export class ExpenseRepository {
-  constructor(private readonly db: Database.Database) {}
+  constructor(
+    private readonly db: Database.Database,
+    private readonly cachedOnly = false
+  ) {}
 
   findPage(request: ExpenseListRequest): { rows: ExpenseRecord[]; totalRows: number } {
-    const where = [
-      request.includeVoided ? "status IN ('POSTED', 'VOIDED')" : "status = 'POSTED'"
-    ]
+    const where = [request.includeVoided ? "status IN ('POSTED', 'VOIDED')" : "status = 'POSTED'"]
+    if (this.cachedOnly) where.push("source = 'google-cache'")
     const params: Record<string, string | number> = {}
 
     if (request.reportId) {
@@ -199,9 +201,9 @@ export class ExpenseRepository {
            AND COALESCE(json_extract(c.payload_json, '$.businessDate'), json_extract(c.payload_json, '$.business_date')) IS NOT NULL
            AND c.source_branch <> ''
            AND json_extract(c.payload_json, '$.status') IN ('POSTED', 'VOIDED')
-           AND NOT EXISTS (
+           AND (${this.cachedOnly ? 1 : 0} = 1 OR NOT EXISTS (
              SELECT 1 FROM expenses e WHERE e.id = json_extract(c.payload_json, '$.id')
-           )
+           ))
       )`
 
     const readPage = this.db.transaction(() => {
@@ -386,7 +388,7 @@ export class ExpenseRepository {
     return row?.name ?? null
   }
 
-  findSummaryTotals(reportIds: string | string[]): ExpenseSummaryTotals {
+  findSummaryTotals(reportIds: string | string[], localOnly = false): ExpenseSummaryTotals {
     const row = this.db
       .prepare(
         `WITH report_context AS (
@@ -405,7 +407,7 @@ export class ExpenseRepository {
              JOIN report_context rc
                ON rc.branch = c.source_branch
               AND rc.business_date = COALESCE(json_extract(c.payload_json, '$.businessDate'), json_extract(c.payload_json, '$.business_date'))
-            WHERE c.sheet_name = 'Expenses'
+            WHERE c.sheet_name = 'Expenses' AND ${localOnly ? 0 : 1} = 1
               AND json_extract(c.payload_json, '$.status') = 'POSTED'
               AND COALESCE(json_extract(c.payload_json, '$.amountCentavos'), json_extract(c.payload_json, '$.amount_centavos')) IS NOT NULL
               AND NOT EXISTS (

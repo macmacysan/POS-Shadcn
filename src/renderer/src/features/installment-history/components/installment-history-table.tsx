@@ -46,7 +46,7 @@ type InstallmentHistoryTableProps = {
   leadingToolbarContent?: React.ReactNode
   afterFiltersContent?: React.ReactNode
   trailingToolbarContent?: React.ReactNode
-  onVoidSelected: (records: InstallmentHistoryRecord[], reason: string) => Promise<void>
+  onVoidSelected?: (records: InstallmentHistoryRecord[], reason: string) => Promise<void>
 }
 
 const sourceOptions: Array<InstallmentHistorySource | 'all'> = [
@@ -383,7 +383,7 @@ export function InstallmentHistoryTable({
       rowSelection,
       sorting
     },
-    enableRowSelection: (row) => canVoidHistoryRecord(row.original),
+    enableRowSelection: (row) => Boolean(onVoidSelected) && canVoidHistoryRecord(row.original),
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
@@ -437,7 +437,7 @@ export function InstallmentHistoryTable({
         label={`${Object.keys(rowSelection).length} selected payment${Object.keys(rowSelection).length === 1 ? '' : 's'}`}
         onOpenChange={setIsVoidDialogOpen}
         onConfirm={async (reason) => {
-          await onVoidSelected(
+          await onVoidSelected?.(
             records.filter((record) => rowSelection[record.id]),
             reason
           )

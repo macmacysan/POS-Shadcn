@@ -494,6 +494,7 @@ export function InstallmentPaymentWorkspace({
   const openedInitialPaymentRef = React.useRef<string | undefined>(undefined)
   const openedRecordPaymentRef = React.useRef<string | undefined>(undefined)
   const canRecordPayment =
+    Boolean(ownBranch) &&
     workspace?.contractStatus === 'ACTIVE' &&
     workspace.accountStatus === 'ACTIVE' &&
     (workspace.account.branch !== ownBranch || workspace.outstandingBalanceCentavos > 0)

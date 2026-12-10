@@ -1,0 +1,21 @@
+from pathlib import Path
+p=Path('.admin-ui-check.mjs');s=p.read_text(encoding='utf-8');s=s.replace(" const page = await app.firstWindow()", " const page = await app.firstWindow()\n await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.unmaximize(); win.setSize(1300, 670) })")
+s=s.replace(" console.log(await page.evaluate(() => window.api.dashboard.get({ businessDate: '2026-12-01', rangeDays: 7 })))", " console.log('Dashboard reports:', await page.evaluate(async () => (await window.api.dashboard.get({ businessDate: '2026-12-01', rangeDays: 7 })).cashierReportCount))")
+s=s.replace(" console.log('Refresh completed')", """ console.log('Refresh completed')
+ await page.getByText('Income', { exact: true }).first().click()
+ await page.getByText('Fixture income', { exact: true }).first().waitFor()
+ console.log('Income branches:', await page.getByRole('columnheader', { name: 'Branch' }).count())
+ await page.screenshot({ path: '.admin-income-1300.png' })
+ await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 670))
+ await page.screenshot({ path: '.admin-income-1024.png' })
+ console.log('Page horizontal overflow:', await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+ for (const label of ['Active', 'Closed', 'Blacklisted']) {
+   await page.getByText(label, { exact: true }).first().click()
+   await page.waitForTimeout(500)
+   console.log(label, await page.locator('tbody tr').count(), 'rows')
+   await page.screenshot({ path: `.admin-${label.toLowerCase()}.png` })
+ }
+ await page.evaluate(() => document.documentElement.classList.add('dark'))
+ await page.screenshot({ path: '.admin-dark.png' })
+""")
+p.write_text(s,encoding='utf-8')

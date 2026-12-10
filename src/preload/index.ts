@@ -189,6 +189,8 @@ const api: ExpensesApi &
     saveExcel: (request) => ipcRenderer.invoke(pdfExportIpcChannels.saveExcel, request)
   },
   googleSync: {
+    status: () => ipcRenderer.invoke(googleSyncIpcChannels.status),
+    refreshAll: () => ipcRenderer.invoke(googleSyncIpcChannels.refreshAll),
     sync: (request) => ipcRenderer.invoke(googleSyncIpcChannels.sync, request),
     onProgress: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, value: unknown): void => {

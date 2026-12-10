@@ -1,0 +1,47 @@
+Dashboard
+Cashier reports
+Report
+In-house
+Finance
+Calendar
+A
+admin
+Admin
+Toggle Sidebar
+Blacklisted accounts
+2
+Refresh all branches
+Goa: stale � 12/2/2026, 9:47:00 AM | Tinambac: stale � 12/2/2026, 9:47:00 AM | Tigaon: stale � 12/2/2026, 9:47:00 AM | Lagonoy: stale � 12/2/2026, 9:47:00 AM
+Blacklisted Accounts
+
+Review restricted accounts and their status history.
+
+Filter
+Columns
+Account
+	Branch
+	Released
+	Balance
+	Status
+	Remarks
+	
+Actions
+
+blacklisted, Goa	GOA	Jan 1, 2026	
+₱13,800.00
+	Blacklisted	—	
+
+blacklisted, Lagonoy	LAG	Jan 1, 2026	
+₱13,800.00
+	Blacklisted	—	
+
+blacklisted, Tigaon	TIG	Jan 1, 2026	
+₱13,800.00
+	Blacklisted	—	
+
+blacklisted, Tinambac	TIN	Jan 1, 2026	
+₱13,800.00
+	Blacklisted	—	
+Rows
+25
+Showing 1-4 of 4

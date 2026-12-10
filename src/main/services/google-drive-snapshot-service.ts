@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -23,6 +23,8 @@ const fileName = (branch: GoogleSyncBranch): string =>
 
 /** Replicates immutable encrypted database snapshots; it never writes remote rows into local business tables. */
 export class GoogleDriveSnapshotService {
+  private refreshing: Promise<import('../../shared/contracts').BranchSnapshotStatus[]> | undefined
+  private downloads = new Map<GoogleSyncBranch, Promise<GoogleSyncResponse>>()
   private uploading: Promise<void> | undefined
 
   constructor(
@@ -54,11 +56,19 @@ export class GoogleDriveSnapshotService {
   }
 
   async syncBranch(branch: GoogleSyncBranch): Promise<GoogleSyncResponse> {
-    const user = this.auth.requireCashierWorkspace()
-    if (user.branch === branch) {
+    const user = this.auth.requireSession()
+    if (user.role !== 'ADMIN' && user.branch === branch) {
       await this.uploadActiveBranch()
       return this.result(branch)
     }
+    const pending = this.downloads.get(branch)
+    if (pending) return pending
+    const download = this.download(branch).finally(() => this.downloads.delete(branch))
+    this.downloads.set(branch, download)
+    return download
+  }
+
+  private async download(branch: GoogleSyncBranch): Promise<GoogleSyncResponse> {
     this.progress(branch, 'snapshot', 'downloading')
     try {
       const remote = await this.drive.findDriveFile(await this.folderId(branch), fileName(branch))
@@ -68,51 +78,62 @@ export class GoogleDriveSnapshotService {
       const known = this.database
         .prepare('SELECT remote_revision FROM google_drive_snapshots WHERE branch = ?')
         .get(branch) as { remote_revision: string | null } | undefined
-      const recordsCached = this.database
-        .prepare(
-          "SELECT 1 FROM google_sheet_branch_cache WHERE source_branch = ? AND sheet_name = 'Records' LIMIT 1"
-        )
-        .get(branch)
-      const paymentWorkspacesCached = this.database
-        .prepare(
-          `SELECT 1 FROM google_sheet_branch_cache
-            WHERE source_branch = ? AND sheet_name = 'InstallmentPayments'
-              AND source_record_id = '__snapshot__' LIMIT 1`
-        )
-        .get(branch)
-      if (known?.remote_revision === remote.version && recordsCached && paymentWorkspacesCached)
+      if (known?.remote_revision === remote.version && existsSync(this.snapshotPath(branch))) {
+        this.database
+          .prepare(
+            'UPDATE google_drive_snapshots SET last_error = NULL, downloaded_at = ? WHERE branch = ?'
+          )
+          .run(new Date().toISOString(), branch)
+        this.progress(branch, 'snapshot', 'completed')
         return this.result(branch)
+      }
       const encrypted = await this.drive.downloadDriveFile(remote)
       const checksum = createHash('sha256').update(encrypted).digest('hex')
       if (remote.appProperties?.sha256 && remote.appProperties.sha256 !== checksum)
         throw new Error('Snapshot checksum validation failed.')
       this.progress(branch, 'snapshot', 'validating')
       mkdirSync(this.cacheDirectory, { recursive: true })
-      const encryptedPath = join(this.cacheDirectory, `${branch}.db.gz.enc`)
-      const sqlitePath = join(this.cacheDirectory, `${branch}.db`)
+      const encryptedPath = join(this.cacheDirectory, `${branch}.pending.db.gz.enc`)
+      const sqlitePath = join(this.cacheDirectory, `${branch}.pending.db`)
       writeFileSync(encryptedPath, encrypted)
       this.backup.restoreToValidated(encryptedPath, sqlitePath)
       const source = new Database(sqlitePath, { readonly: true })
+      source.pragma('foreign_keys = ON')
       try {
         const sourceBranch = source.prepare('SELECT name FROM branches WHERE name = ?').get(branch)
         if (!sourceBranch) throw new Error('Snapshot does not contain its declared branch.')
         this.progress(branch, 'snapshot', 'importing')
-        const imported = this.importReadModels(source, branch, remote.id)
+        // Publish the immutable file before committing its pointer and projections together.
+        const previousPath = this.snapshotPath(branch)
+        const installedPath = join(this.cacheDirectory, `${branch}.${checksum}.db`)
+        const imported = this.database.transaction(() => {
+          const count = this.importReadModels(source, branch, remote.id)
+          source.close()
+          if (!existsSync(installedPath)) renameSync(sqlitePath, installedPath)
+          this.database
+            .prepare(
+              `INSERT INTO google_drive_snapshots (branch, remote_file_id, remote_revision, sha256, downloaded_at, last_error)
+            VALUES (?, ?, ?, ?, ?, NULL)
+            ON CONFLICT(branch) DO UPDATE SET remote_file_id = excluded.remote_file_id, remote_revision = excluded.remote_revision, sha256 = excluded.sha256, downloaded_at = excluded.downloaded_at, last_error = NULL`
+            )
+            .run(branch, remote.id, remote.version, checksum, new Date().toISOString())
+          return count
+        })()
+        try {
+          if (previousPath !== installedPath && existsSync(previousPath)) unlinkSync(previousPath)
+          if (existsSync(sqlitePath)) unlinkSync(sqlitePath)
+        } catch {
+          console.warn(`[Google Drive] ${branch}: obsolete snapshot cleanup deferred.`)
+        }
         console.info(`[Google Drive] ${branch}: imported ${imported} cached record(s).`)
-        this.database
-          .prepare(
-            `INSERT INTO google_drive_snapshots (branch, remote_file_id, remote_revision, sha256, downloaded_at, last_error)
-          VALUES (?, ?, ?, ?, ?, NULL)
-          ON CONFLICT(branch) DO UPDATE SET remote_file_id = excluded.remote_file_id, remote_revision = excluded.remote_revision, sha256 = excluded.sha256, downloaded_at = excluded.downloaded_at, last_error = NULL`
-          )
-          .run(branch, remote.id, remote.version, checksum, new Date().toISOString())
         this.progress(branch, 'snapshot', 'completed', imported)
       } finally {
-        source.close()
+        if (source.open) source.close()
       }
       return this.result(branch)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Snapshot download failed.'
+      const message =
+        'Could not refresh this branch snapshot. The last valid copy has been retained.'
       this.database
         .prepare(
           `INSERT INTO google_drive_snapshots (branch, last_error) VALUES (?, ?) ON CONFLICT(branch) DO UPDATE SET last_error = excluded.last_error`
@@ -121,6 +142,63 @@ export class GoogleDriveSnapshotService {
       this.progress(branch, 'snapshot', 'failed', undefined, message)
       throw new AppError('DATABASE_ERROR', message)
     }
+  }
+
+  private snapshotPath(branch: GoogleSyncBranch): string {
+    const row = this.database
+      .prepare('SELECT sha256 FROM google_drive_snapshots WHERE branch = ?')
+      .get(branch) as { sha256: string | null } | undefined
+    return join(this.cacheDirectory, `${branch}.${row?.sha256 ?? 'missing'}.db`)
+  }
+
+  status(): import('../../shared/contracts').BranchSnapshotStatus[] {
+    this.auth.requireSession()
+    return branches.map((branch) => {
+      const row = this.database
+        .prepare('SELECT downloaded_at, last_error FROM google_drive_snapshots WHERE branch = ?')
+        .get(branch) as { downloaded_at: string | null; last_error: string | null } | undefined
+      const available = Boolean(row?.downloaded_at && existsSync(this.snapshotPath(branch)))
+      return {
+        branch,
+        state: !available ? 'unavailable' : row?.last_error ? 'stale' : 'current',
+        lastSuccessfulRefresh: row?.downloaded_at ?? null
+      }
+    })
+  }
+
+  refreshAll(): Promise<import('../../shared/contracts').BranchSnapshotStatus[]> {
+    this.auth.requireAdmin()
+    if (!this.refreshing)
+      this.refreshing = Promise.allSettled(branches.map((branch) => this.syncBranch(branch)))
+        .then(() => this.status())
+        .finally(() => {
+          this.refreshing = undefined
+        })
+    return this.refreshing
+  }
+
+  readBranches<T>(
+    branch: string | undefined,
+    read: (db: AppDatabase, branch: GoogleSyncBranch) => T
+  ): T[] {
+    this.auth.requireAdmin()
+    return this.status().flatMap((status) => {
+      if (
+        status.state === 'unavailable' ||
+        (branch && branch !== 'All Branch' && branch !== status.branch)
+      )
+        return []
+      const db = new Database(this.snapshotPath(status.branch), {
+        readonly: true,
+        fileMustExist: true
+      })
+      db.pragma('foreign_keys = ON')
+      try {
+        return [read(db, status.branch)]
+      } finally {
+        db.close()
+      }
+    })
   }
 
   async syncOtherBranches(): Promise<void> {
@@ -133,11 +211,32 @@ export class GoogleDriveSnapshotService {
   }
 
   async listRecords(): Promise<InstallmentListResult> {
+    if (this.auth.requireSession().role === 'ADMIN') {
+      const available = new Set(
+        this.status()
+          .filter((row) => row.state !== 'unavailable')
+          .map((row) => row.branch)
+      )
+      const rows = this.database
+        .prepare(
+          "SELECT source_branch, payload_json FROM google_sheet_branch_cache WHERE sheet_name = 'Records'"
+        )
+        .all() as Array<{ source_branch: GoogleSyncBranch; payload_json: string }>
+      return {
+        rows: rows
+          .filter((row) => available.has(row.source_branch))
+          .map((row) => JSON.parse(row.payload_json) as InstallmentListResult['rows'][number])
+      }
+    }
     if (!this.legacyReadModels) return { rows: [] }
     return this.legacyReadModels.listRecords()
   }
 
   async listBlacklisted(): Promise<InstallmentListResult> {
+    if (this.auth.requireSession().role === 'ADMIN')
+      return {
+        rows: (await this.listRecords()).rows.filter((row) => row.accountStatus === 'BLACKLISTED')
+      }
     if (!this.legacyReadModels) return { rows: [] }
     return this.legacyReadModels.listBlacklisted()
   }
@@ -176,7 +275,7 @@ export class GoogleDriveSnapshotService {
             )
             .run(branch, new Date().toISOString())
       } finally {
-        source.close()
+        if (source.open) source.close()
       }
       return sqlitePath
     } catch (error) {

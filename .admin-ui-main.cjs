@@ -1,0 +1,1 @@
+const { app } = require('electron'); const path = require('path'); app.setPath('appData', path.join(__dirname, '.admin-ui-data')); require('./out/main/index.js');

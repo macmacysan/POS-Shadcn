@@ -1,3 +1,4 @@
+import { AdminBranchRefresh } from '@/components/layout/admin-branch-refresh'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -138,8 +139,13 @@ function Workspace({
 }): React.JSX.Element {
   const { notify } = useNotifications()
   const initialPaymentRoute = readPaymentRoute()
+  const [branchRefreshKey, setBranchRefreshKey] = useState(0)
   const [activeView, setActiveView] = useState<ActiveView>(
-    initialPaymentRoute ? paymentOriginView(initialPaymentRoute.origin) : 'dashboard'
+    initialPaymentRoute
+      ? paymentOriginView(initialPaymentRoute.origin)
+      : isAdmin
+        ? 'dashboard'
+        : 'cashier-reports'
   )
   const [paymentRoute, setPaymentRoute] = useState<PaymentRoute | undefined>(initialPaymentRoute)
   const [installmentFilter, setInstallmentFilter] = useState<{
@@ -338,7 +344,7 @@ function Workspace({
         activeView={activeView}
         cashierName={cashierName}
         selectedBranch={selectedBranch}
-        onDashboard={() => selectView('dashboard')}
+        onDashboard={isAdmin ? () => selectView('dashboard') : undefined}
         onCashierReports={() => selectView('cashier-reports')}
         onReport={() => selectView('report')}
         onAllAccounts={() => selectView('in-house-accounts')}
@@ -346,7 +352,7 @@ function Workspace({
         onClosedAccounts={() => selectView('in-house-closed-accounts')}
         onBlacklistedAccounts={() => selectView('in-house-blacklisted-accounts')}
         onFinanceAccounts={() => selectView('finance-accounts')}
-        onCalendar={() => selectView('calendar')}
+        onCalendar={isAdmin ? () => selectView('calendar') : undefined}
         overdueCount={navigationCounts.overdue}
         unpaidFinanceCount={navigationCounts.unpaidFinance}
         onToggleTheme={onToggleTheme}
@@ -355,10 +361,8 @@ function Workspace({
         onLogout={onLogout}
         onBranchChange={onBranchChange}
         isAdmin={isAdmin}
-        settingsOnly={isAdmin}
-        openSettingsOnMount={isAdmin}
       />
-      <SidebarInset className="flex min-h-0 flex-col overflow-hidden">
+      <SidebarInset key={branchRefreshKey} className="flex min-h-0 flex-col overflow-hidden">
         <div className="flex h-10 shrink-0 items-center gap-2 border-b bg-workspace-subtle px-3 pr-24">
           <SidebarTrigger className="window-no-drag relative z-50" />
           <h1 className="min-w-0 truncate text-sm font-semibold text-foreground">
@@ -368,16 +372,10 @@ function Workspace({
             <NotificationCenter />
           </div>
         </div>
-        {isAdmin ? (
-          <main className="flex flex-1 items-center justify-center bg-background p-6">
-            <div className="max-w-md text-center">
-              <h1 className="text-lg font-semibold">Settings</h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Open Settings from your profile menu to manage application configuration.
-              </p>
-            </div>
-          </main>
-        ) : activeView === 'cashier-reports' ? (
+        {isAdmin && (
+          <AdminBranchRefresh onRefreshed={() => setBranchRefreshKey((key) => key + 1)} />
+        )}
+        {activeView === 'cashier-reports' ? (
           <CashierReportsContent
             key="cashier-reports"
             selectedBranch={selectedBranch}
@@ -510,10 +508,15 @@ function Workspace({
           />
         )}
       </SidebarInset>
-      <InstallmentAttentionAlertDialog branch={selectedBranch} onSettled={enableReportAttention} />
+      {!isAdmin && (
+        <InstallmentAttentionAlertDialog
+          branch={selectedBranch}
+          onSettled={enableReportAttention}
+        />
+      )}
       <ReportAttentionAlertDialog
         branch={selectedBranch}
-        enabled={reportAttentionBranch === selectedBranch}
+        enabled={!isAdmin && reportAttentionBranch === selectedBranch}
         onNext={(reportId) => {
           setAttentionReportId(reportId)
           setActiveView('cashier-reports')
@@ -651,7 +654,7 @@ function App(): React.JSX.Element {
                   onBranchChange={(branch) =>
                     void window.api.auth.switchBranch({ branch }).then((user) => {
                       setAuthenticatedUser(user)
-                      setSelectedBranch(user.branch)
+                      setSelectedBranch(user.role === 'ADMIN' ? 'All Branch' : user.branch)
                     })
                   }
                   selectedBranch={selectedBranch}
@@ -666,7 +669,7 @@ function App(): React.JSX.Element {
             <main className="relative flex h-full w-full items-center justify-center bg-background px-6 py-8">
               <LoginForm
                 onSuccess={(user, failures) => {
-                  setSelectedBranch(user.branch)
+                  setSelectedBranch(user.role === 'ADMIN' ? 'All Branch' : user.branch)
                   setAuthenticatedUser(user)
                   setSyncFailures(failures)
                   setIsLoggedIn(true)

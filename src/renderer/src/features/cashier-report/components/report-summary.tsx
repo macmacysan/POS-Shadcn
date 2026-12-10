@@ -1,3 +1,4 @@
+import { parseISO } from 'date-fns'
 import {
   cashierSummary,
   initialReceiptVisibility,
@@ -135,7 +136,7 @@ function SummaryRow({
   value,
   emphasis = false,
   className,
-  hoverDetails,
+  hoverDetails
 }: {
   label: string
   value: number
@@ -157,13 +158,7 @@ function SummaryRow({
       >
         {label}
       </span>
-      <span
-        className={cn(
-          'shrink-0 tabular-nums',
-          emphasis && 'font-semibold',
-          'text-foreground'
-        )}
-      >
+      <span className={cn('shrink-0 tabular-nums', emphasis && 'font-semibold', 'text-foreground')}>
         {money(value)}
       </span>
     </div>
@@ -316,7 +311,7 @@ export const ReportSummary = React.memo(function ReportSummary({
   onDateDialogOpenChange,
   isDateLoading = false,
   onDateRangeChange,
-  expenseTotals,
+  expenseTotals: suppliedExpenseTotals,
   onOpenCollection,
   onOpenFinance,
   readOnly = false
@@ -344,6 +339,22 @@ export const ReportSummary = React.memo(function ReportSummary({
   const selectedDay = startDate ? startOfDay(startDate) : undefined
   const selectDate = (date: Date): void =>
     onDateRangeChange({ period: 'day', operator: 'is', startDate: date, endDate: date })
+  const [rangeExpenseTotals, setRangeExpenseTotals] = React.useState<ExpenseSummaryTotals>()
+  const expenseTotals = readOnly
+    ? (rangeExpenseTotals ?? suppliedExpenseTotals)
+    : suppliedExpenseTotals
+  const rangeFrom =
+    dateRange.operator === 'before'
+      ? '0001-01-01'
+      : dateRange.startDate
+        ? format(dateRange.startDate, 'yyyy-MM-dd')
+        : businessDate!
+  const rangeTo =
+    dateRange.operator === 'after'
+      ? '9999-12-31'
+      : dateRange.endDate
+        ? format(dateRange.endDate, 'yyyy-MM-dd')
+        : rangeFrom
   const [snapshot, setSnapshot] = React.useState<Snapshot>()
   const [error, setError] = React.useState<string>()
   const [openDialog, setOpenDialog] = React.useState<OpenDialog>(null)
@@ -364,18 +375,26 @@ export const ReportSummary = React.memo(function ReportSummary({
     const snapshotVersion = ++snapshotVersionRef.current
     setError(undefined)
     try {
-      const next = await window.api.dailyReports.getSnapshot({ dailyReportId: reportId })
+      const next = readOnly
+        ? await window.api.dailyReports.getRangeSnapshot({
+            branch: branchId,
+            dateFrom: rangeFrom,
+            dateTo: rangeTo
+          })
+        : await window.api.dailyReports.getSnapshot({ dailyReportId: reportId })
+      if ('expenseTotals' in next) setRangeExpenseTotals(next.expenseTotals as ExpenseSummaryTotals)
       if (snapshotVersion !== snapshotVersionRef.current) return
       snapshotRef.current = next
       setSnapshot(next)
-      setVisibleReceiptTypeIds(initialReceiptVisibility(next, isToday))
+      setVisibleReceiptTypeIds(initialReceiptVisibility(next, readOnly ? false : isToday))
       setHasSaved(false)
       setSaveError(undefined)
     } catch {
       if (snapshotVersion !== snapshotVersionRef.current) return
+      setSnapshot(undefined)
       setError('The report summary could not be loaded.')
     }
-  }, [isToday, reportId])
+  }, [isToday, reportId, readOnly, branchId, rangeFrom, rangeTo])
 
   React.useEffect(() => {
     void load()
@@ -421,10 +440,57 @@ export const ReportSummary = React.memo(function ReportSummary({
     [flush, readOnly]
   )
 
-  if (!snapshot && !error) return loadingSummary()
+  const adminDates = readOnly && (
+    <div className="grid shrink-0 grid-cols-2 gap-2 border-b px-3 py-2">
+      <label className="text-xs text-muted-foreground">
+        Business date from
+        <Input
+          type="date"
+          className="h-8"
+          value={rangeFrom}
+          max={rangeTo}
+          onChange={(event) => {
+            if (event.target.value && event.target.value <= rangeTo)
+              onDateRangeChange({
+                period: 'day',
+                operator: 'between',
+                startDate: parseISO(event.target.value),
+                endDate: parseISO(rangeTo)
+              })
+          }}
+        />
+      </label>
+      <label className="text-xs text-muted-foreground">
+        Business date to
+        <Input
+          type="date"
+          className="h-8"
+          value={rangeTo}
+          min={rangeFrom}
+          onChange={(event) => {
+            if (event.target.value && event.target.value >= rangeFrom)
+              onDateRangeChange({
+                period: 'day',
+                operator: 'between',
+                startDate: parseISO(rangeFrom),
+                endDate: parseISO(event.target.value)
+              })
+          }}
+        />
+      </label>
+    </div>
+  )
+  if (!snapshot && !error)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {adminDates}
+        {loadingSummary()}
+      </div>
+    )
   if (!snapshot) {
     return (
       <aside className="flex min-h-0 flex-1 flex-col bg-workspace p-1.5">
+        {adminDates}
         <Empty className="m-auto border-0">
           <EmptyHeader>
             <EmptyTitle>Summary unavailable</EmptyTitle>
@@ -603,6 +669,7 @@ export const ReportSummary = React.memo(function ReportSummary({
   return (
     <>
       <aside className="flex min-h-0 flex-1 flex-col overflow-hidden bg-workspace text-foreground">
+        {adminDates}
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b px-3 py-1">
           <div className="flex min-w-0 items-center justify-between gap-3">
             <h2 className="text-sm font-medium">Summary</h2>
@@ -632,6 +699,7 @@ export const ReportSummary = React.memo(function ReportSummary({
                 open={dateDialogOpen}
                 onOpenChange={onDateDialogOpenChange}
                 disabled={isDateLoading}
+                readOnly={readOnly}
                 onSelect={selectDate}
               />
               <Button
@@ -644,7 +712,7 @@ export const ReportSummary = React.memo(function ReportSummary({
               >
                 <ChevronRight aria-hidden="true" />
               </Button>
-              <div>
+              <div hidden={readOnly}>
                 <Popover open={isReceiptPickerOpen} onOpenChange={setIsReceiptPickerOpen}>
                   <PopoverTrigger
                     render={

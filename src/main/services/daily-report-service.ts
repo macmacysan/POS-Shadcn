@@ -1,3 +1,5 @@
+import { adminReportRange } from './admin-reporting'
+import { GoogleDriveSnapshotService } from './google-drive-snapshot-service'
 import type {
   AuthenticatedUser,
   DailyReportCalendarRequest,
@@ -29,7 +31,8 @@ import { AuthService } from './auth-service'
 export class DailyReportService {
   constructor(
     private readonly repository: DailyReportRepository,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly snapshots?: GoogleDriveSnapshotService
   ) {}
 
   resolveActive(request: DailyReportResolveActiveRequest) {
@@ -44,7 +47,19 @@ export class DailyReportService {
   }
 
   listCalendar(request: DailyReportCalendarRequest): DailyReportCalendarResponse {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots)
+      return {
+        rows: this.snapshots
+          .readBranches(request.branchId, (db, branch) => {
+            const repository = new DailyReportRepository(db)
+            return repository.listCalendar({
+              ...request,
+              branchId: repository.branchIdForName(branch)!
+            })
+          })
+          .flat()
+      }
     const branchId = this.readBranchId(request.branchId, user)
     if (!branchId) throw new AppError('FORBIDDEN', 'Your account is not assigned to a branch.')
     return {
@@ -56,19 +71,41 @@ export class DailyReportService {
   }
 
   getAttention(request: DailyReportAttentionRequest): DailyReportAttentionResponse {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots)
+      return {
+        rows: this.snapshots
+          .readBranches(request.branch, (db, branch) => {
+            const repository = new DailyReportRepository(db)
+            return repository.listAttention(repository.branchIdForName(branch)!)
+          })
+          .flat()
+      }
     const branchId = this.readBranchId(request.branch, user)
     if (!branchId) throw new AppError('FORBIDDEN', 'Your account is not assigned to a branch.')
     return { rows: this.repository.listAttention(branchId) }
   }
 
   getSnapshot(request: DailyReportSnapshotRequest) {
-    this.requireReportAccess(request.dailyReportId, this.auth.requireCashierWorkspace())
+    if (this.auth.requireSession().role === 'ADMIN' && this.snapshots) {
+      const snapshot = this.snapshots
+        .readBranches(undefined, (db) => {
+          const repository = new DailyReportRepository(db)
+          return repository.findById(request.dailyReportId)
+            ? repository.snapshot(request.dailyReportId)
+            : undefined
+        })
+        .find(Boolean)
+      if (!snapshot) throw new AppError('NOT_FOUND', 'Daily report was not found.')
+      return snapshot
+    }
+    this.requireReportAccess(request.dailyReportId, this.auth.requireSession())
     return this.repository.snapshot(request.dailyReportId)
   }
 
   getRangeSnapshot(request: DailyReportRangeSnapshotRequest) {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots) return adminReportRange(this.snapshots, request)
     const branchId = this.readBranchId(request.branch, user)
     if (!branchId) throw new AppError('FORBIDDEN', 'Your account is not assigned to a branch.')
     return this.repository.rangeSnapshot(branchId, request.dateFrom, request.dateTo)
@@ -96,7 +133,24 @@ export class DailyReportService {
   }
 
   listIncome(request: IncomeListRequest) {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots)
+      return {
+        rows: this.snapshots
+          .readBranches(request.branch, (db, branch) =>
+            new DailyReportRepository(db)
+              .listIncome(
+                {
+                  ...request,
+                  branch,
+                  status: request.includeVoided ? undefined : (request.status ?? 'POSTED')
+                },
+                true
+              )
+              .filter((row) => row.source === 'local')
+          )
+          .flat()
+      }
     if (request.dailyReportId) this.requireReportAccess(request.dailyReportId, user)
     return {
       rows: this.repository.listIncome({
@@ -136,7 +190,24 @@ export class DailyReportService {
   }
 
   listPayments(request: DailyReportPaymentListRequest) {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots)
+      return {
+        rows: this.snapshots
+          .readBranches(request.branch, (db, branch) =>
+            new DailyReportRepository(db)
+              .listPayments(
+                {
+                  ...request,
+                  branch,
+                  status: request.includeVoided ? undefined : (request.status ?? 'POSTED')
+                },
+                true
+              )
+              .filter((row) => row.source === 'local')
+          )
+          .flat()
+      }
     if (request.dailyReportId) this.requireReportAccess(request.dailyReportId, user)
     return {
       rows: this.repository.listPayments({

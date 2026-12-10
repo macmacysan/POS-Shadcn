@@ -1,3 +1,4 @@
+import { AccountBranchBadge } from '@/features/in-house-accounts/components/account-badges'
 import * as React from 'react'
 import { format, parse, parseISO } from 'date-fns'
 import {
@@ -612,6 +613,9 @@ const compactExpenseColumns: ReportColumn<ExpenseRow>[] = [
 const branchColumn = {
   accessorKey: 'branch',
   header: 'Branch',
+  cell: ({ getValue }: { getValue: () => unknown }) => (
+    <AccountBranchBadge branch={getValue() as 'Goa' | 'Tinambac' | 'Tigaon' | 'Lagonoy'} />
+  ),
   size: 42,
   meta: { className: 'text-muted-foreground' }
 } as const
@@ -1125,10 +1129,10 @@ function ReportTab({
       return (
         <ReportDataTable
           columns={
-            isCompact
-              ? compactExpenseColumns
-              : showBranch
-                ? [branchColumn, ...expenseColumns]
+            showBranch
+              ? [branchColumn, ...(isCompact ? compactExpenseColumns : expenseColumns)]
+              : isCompact
+                ? compactExpenseColumns
                 : expenseColumns
           }
           data={expenseRows}
@@ -1187,10 +1191,10 @@ function ReportTab({
       return (
         <ReportDataTable
           columns={
-            isCompact
-              ? compactIncomeColumns
-              : showBranch
-                ? [branchColumn, ...incomeColumns]
+            showBranch
+              ? [branchColumn, ...(isCompact ? compactIncomeColumns : incomeColumns)]
+              : isCompact
+                ? compactIncomeColumns
                 : incomeColumns
           }
           data={incomeRows}
@@ -1229,10 +1233,10 @@ function ReportTab({
       return (
         <ReportDataTable
           columns={
-            isCompact
-              ? compactPaymentColumns
-              : showBranch
-                ? [branchColumn, ...paymentColumns]
+            showBranch
+              ? [branchColumn, ...(isCompact ? compactPaymentColumns : paymentColumns)]
+              : isCompact
+                ? compactPaymentColumns
                 : paymentColumns
           }
           data={paymentRows}
@@ -1291,7 +1295,7 @@ function ReportTab({
             selectedId={selectedHistoryId}
             onSelect={onSelectHistory}
             onDoubleClick={onSelectHistory}
-            onVoidSelected={onVoidSelectedHistory}
+            onVoidSelected={isAdmin ? undefined : onVoidSelectedHistory}
           />
         </div>
       )
@@ -1603,7 +1607,9 @@ export function CashierReportsContent({
   }
   const [selectedReport, setSelectedReport] = React.useState(activeReport)
   const [isDateLoading, setIsDateLoading] = React.useState(false)
-  const [selectedReportMissing, setSelectedReportMissing] = React.useState(!hasActiveReport)
+  const [selectedReportMissing, setSelectedReportMissing] = React.useState(
+    !isAdmin && !hasActiveReport
+  )
   const [dateError, setDateError] = React.useState<string>()
   const [reportSearch, setReportSearch] = React.useState('')
   const [dateRange, setDateRange] = React.useState<DateSelectorValue>(() => {
@@ -1612,8 +1618,8 @@ export function CashierReportsContent({
   })
   const dateRequestVersionRef = React.useRef(0)
   React.useEffect(() => {
-    if (!activeReportValue) setSelectedReportMissing(true)
-  }, [activeReportValue])
+    if (!isAdmin && !activeReportValue) setSelectedReportMissing(true)
+  }, [activeReportValue, isAdmin])
   const reportId = selectedReport.reportId
   const selectedStartDate = dateRange.startDate
     ? format(dateRange.startDate, 'yyyy-MM-dd')
@@ -1728,6 +1734,10 @@ export function CashierReportsContent({
   const changeBusinessDate = React.useCallback(
     async (date: Date): Promise<void> => {
       const businessDate = format(date, 'yyyy-MM-dd')
+      if (isAdmin) {
+        setSelectedReport((report) => ({ ...report, businessDate }))
+        return
+      }
       if (businessDate === selectedReport.businessDate) return
       const requestVersion = ++dateRequestVersionRef.current
       setIsDateLoading(true)
@@ -1750,7 +1760,7 @@ export function CashierReportsContent({
         if (requestVersion === dateRequestVersionRef.current) setIsDateLoading(false)
       }
     },
-    [activeReport.branchId, activeReport.cashierUserId, selectedReport.businessDate]
+    [activeReport.branchId, activeReport.cashierUserId, selectedReport.businessDate, isAdmin]
   )
   React.useEffect(() => {
     if (!selectedBusinessDate || selectedBusinessDate === selectedReport.businessDate) return
@@ -1789,17 +1799,19 @@ export function CashierReportsContent({
   const changeDateRange = React.useCallback(
     (value: DateSelectorValue): void => {
       if (!value.startDate) return
-      const next = {
-        ...value,
-        period: 'day' as const,
-        operator: 'is' as const,
-        endDate: value.startDate
-      }
+      const next = isAdmin
+        ? value
+        : {
+            ...value,
+            period: 'day' as const,
+            operator: 'is' as const,
+            endDate: value.startDate
+          }
       setDateRange(next)
       onSelectedBusinessDateChange?.(format(value.startDate, 'yyyy-MM-dd'))
       void changeBusinessDate(value.startDate)
     },
-    [changeBusinessDate, onSelectedBusinessDateChange]
+    [changeBusinessDate, onSelectedBusinessDateChange, isAdmin]
   )
   const setEntryFormOpen = React.useCallback(
     (open: boolean): void => {
@@ -1851,11 +1863,13 @@ export function CashierReportsContent({
     setPaymentLoadState((current) => ({ ...current, isLoading: true, error: undefined }))
     const [incomeResult, paymentResult] = await Promise.allSettled([
       window.api.dailyReports.listIncome({
-        dailyReportId: reportId,
+        dailyReportId: isAdmin ? undefined : reportId,
+        ...(isAdmin ? { branch: selectedBranch, dateFrom, dateTo } : {}),
         status: showVoided ? undefined : 'POSTED'
       }),
       window.api.dailyReports.listPayments({
-        dailyReportId: reportId,
+        dailyReportId: isAdmin ? undefined : reportId,
+        ...(isAdmin ? { branch: selectedBranch, dateFrom, dateTo } : {}),
         status: showVoided ? undefined : 'POSTED'
       })
     ])
@@ -1872,7 +1886,7 @@ export function CashierReportsContent({
     } else {
       setPaymentLoadState({ isLoading: false, error: 'Payment entries could not be loaded.' })
     }
-  }, [reportId, showVoided])
+  }, [reportId, showVoided, isAdmin, selectedBranch, dateFrom, dateTo])
 
   React.useEffect(() => {
     void refreshEntries()
@@ -2233,7 +2247,7 @@ export function CashierReportsContent({
             refreshKey={summaryRefreshKey}
             reportId={reportId}
             businessDate={selectedReport.businessDate}
-            branchId={selectedReport.branchId}
+            branchId={isAdmin ? selectedBranch : selectedReport.branchId}
             cashierUserId={selectedReport.cashierUserId}
             dateRange={dateRange}
             dateDialogOpen={openAttentionDateDialog}
@@ -2292,7 +2306,7 @@ export function CashierReportsContent({
                     <ReportTab
                       isCompact={isEntryFormCompact}
                       tab={tab}
-                      showBranch={selectedBranch === 'All Branch'}
+                      showBranch={isAdmin || selectedBranch === 'All Branch'}
                       globalFilter={reportSearch}
                       onGlobalFilterChange={(value) => {
                         setReportSearch(value)
@@ -2404,7 +2418,7 @@ export function CashierReportsContent({
                 refreshKey={summaryRefreshKey}
                 reportId={reportId}
                 businessDate={selectedReport.businessDate}
-                branchId={selectedReport.branchId}
+                branchId={isAdmin ? selectedBranch : selectedReport.branchId}
                 cashierUserId={selectedReport.cashierUserId}
                 dateRange={dateRange}
                 dateDialogOpen={openAttentionDateDialog}

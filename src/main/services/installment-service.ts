@@ -1,3 +1,5 @@
+import { InstallmentRepository } from '../database/installment-repository'
+import { GoogleDriveSnapshotService } from './google-drive-snapshot-service'
 import type {
   InstallmentAdjustPaymentRequest,
   InstallmentAttentionSummary,
@@ -57,11 +59,20 @@ export class InstallmentService {
   constructor(
     private readonly repository: InstallmentRepositoryLike,
     private readonly auth: AuthService,
-    private readonly relay?: CrossBranchPaymentRelayService
+    private readonly relay?: CrossBranchPaymentRelayService,
+    private readonly snapshots?: GoogleDriveSnapshotService
   ) {}
 
   async list(request: InstallmentListRequest): Promise<InstallmentListResult> {
-    this.auth.requireCashierWorkspace()
+    if (this.auth.requireSession().role === 'ADMIN' && this.snapshots)
+      return {
+        rows: this.snapshots
+          .readBranches(
+            request.branch,
+            (db, branch) => new InstallmentRepository(db).list({ ...request, branch }).rows
+          )
+          .flat()
+      }
     return await this.repository.list({
       ...request,
       includeVoided: request.includeVoided
@@ -69,7 +80,24 @@ export class InstallmentService {
   }
 
   async getAttentionSummary(branch?: string): Promise<InstallmentAttentionSummary> {
-    const user = this.auth.requireCashierWorkspace()
+    const user = this.auth.requireSession()
+    if (user.role === 'ADMIN' && this.snapshots) {
+      const summaries = this.snapshots.readBranches(branch, (db, name) =>
+        new InstallmentRepository(db).getAttentionSummary(name)
+      )
+      return {
+        overdueCount: summaries.reduce((sum, row) => sum + row.overdueCount, 0),
+        nearDueCount: summaries.reduce((sum, row) => sum + row.nearDueCount, 0),
+        overdue: summaries
+          .flatMap((row) => row.overdue)
+          .sort((a, b) => a.nextDue.localeCompare(b.nextDue))
+          .slice(0, 5),
+        nearDue: summaries
+          .flatMap((row) => row.nearDue)
+          .sort((a, b) => a.nextDue.localeCompare(b.nextDue))
+          .slice(0, 5)
+      }
+    }
     return await this.repository.getAttentionSummary(user.role === 'ADMIN' ? branch : user.branch)
   }
 
@@ -185,7 +213,23 @@ export class InstallmentService {
   async getPaymentWorkspace(
     request: InstallmentPaymentWorkspaceRequest
   ): Promise<InstallmentPaymentWorkspace> {
-    this.auth.requireCashierWorkspace()
+    if (this.auth.requireSession().role === 'ADMIN' && this.snapshots) {
+      const workspace = this.snapshots
+        .readBranches(undefined, (db, branch) => {
+          const repository = new InstallmentRepository(db)
+          const owner = db
+            .prepare(
+              'SELECT b.name FROM accounts a JOIN branches b ON b.id=a.branch_id WHERE a.id=?'
+            )
+            .get(request.accountId) as { name: string } | undefined
+          return owner?.name === branch
+            ? repository.getPaymentWorkspace(request, { ensureSchedules: false })
+            : undefined
+        })
+        .find(Boolean)
+      if (!workspace) throw new AppError('NOT_FOUND', 'Account was not found in branch snapshots.')
+      return workspace
+    }
     try {
       return await this.repository.getPaymentWorkspace(request)
     } catch (error) {
@@ -196,7 +240,12 @@ export class InstallmentService {
   }
 
   async listHistory(request: InstallmentHistoryRequest): Promise<InstallmentHistoryRecord[]> {
-    this.auth.requireCashierWorkspace()
+    if (this.auth.requireSession().role === 'ADMIN' && this.snapshots)
+      return this.snapshots
+        .readBranches(undefined, (db, branch) =>
+          new InstallmentRepository(db).listHistory(request).filter((row) => row.branch === branch)
+        )
+        .flat()
     return await this.repository.listHistory(request)
   }
 
@@ -204,7 +253,10 @@ export class InstallmentService {
     const penaltyOnly = request.amountCentavos === 0 && request.penaltyCentavos > 0
     if (!this.repository.branchIdForContract(request.contractId)) {
       if (penaltyOnly)
-        throw new AppError('FORBIDDEN', 'Penalty-only payments must be recorded at the owner branch.')
+        throw new AppError(
+          'FORBIDDEN',
+          'Penalty-only payments must be recorded at the owner branch.'
+        )
       if (!this.relay) throw new AppError('NOT_FOUND', 'Installment contract was not found.')
       await this.relay.createCollection(request)
       return
