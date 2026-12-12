@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain, Menu } from 'electron'
 
-import { windowIpcChannels } from '../../shared/contracts'
+import { appWorkspaceSchema, windowIpcChannels, type AppWorkspace } from '../../shared/contracts'
 
 export function toggleMaximize(window: BrowserWindow): void {
   if (window.isMaximized()) window.unmaximize()
@@ -19,7 +19,7 @@ export function showWindowMenu(window: BrowserWindow): void {
   ]).popup({ window })
 }
 
-export function registerWindowIpc(): void {
+export function registerWindowIpc(onOpenWorkspace?: (workspace: AppWorkspace) => void): void {
   ipcMain.handle(windowIpcChannels.minimize, (event) => {
     BrowserWindow.fromWebContents(event.sender)?.minimize()
   })
@@ -37,5 +37,10 @@ export function registerWindowIpc(): void {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window) return
     showWindowMenu(window)
+  })
+  ipcMain.handle(windowIpcChannels.openWorkspace, (_event, input: unknown) => {
+    const workspace = appWorkspaceSchema.safeParse(input)
+    if (!workspace.success) throw new Error('Invalid workspace request.')
+    onOpenWorkspace?.(workspace.data)
   })
 }

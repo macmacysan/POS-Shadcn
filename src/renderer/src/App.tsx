@@ -11,6 +11,7 @@ import { AccountRecordsWorkspace } from '@/features/in-house-accounts/components
 import { InstallmentPaymentWorkspace } from '@/features/in-house-payments'
 import { CrossBranchPaymentReceivedDialog } from '@/features/in-house-payments/components/cross-branch-payment-received-dialog'
 import { DashboardContent } from '@/features/dashboard'
+import { DesktopDashboardWidget } from '@/features/dashboard/components/desktop-dashboard-widget'
 import { InstallmentOverviewContent } from '@/features/installment-overview'
 import { SidebarLeft } from '@/components/layout/sidebar-left'
 import { NotificationCenter } from '@/components/layout/notification-center'
@@ -24,6 +25,7 @@ import { useNotifications } from '@/hooks/use-notifications'
 import { Toaster } from '@/components/ui/sonner'
 import type {
   AuthenticatedUser,
+  AppWorkspace,
   CrossBranchPaymentReceipt,
   GoogleSyncProgress,
   InstallmentAttentionSummary,
@@ -34,6 +36,149 @@ import { loadThemeFonts } from '@/lib/load-theme-fonts'
 
 const THEME_STORAGE_KEY = 'cashiers-report-theme'
 const BRANCH_DOWNLOAD_NOTIFICATION_ID = 'branch-download-failures'
+
+type ChristmasCaretPosition = {
+  left: number
+  top: number
+  height: number
+}
+
+function getChristmasCaretPosition(target: HTMLElement): ChristmasCaretPosition | null {
+  const computed = window.getComputedStyle(target)
+  const lineHeight =
+    Number.parseFloat(computed.lineHeight) || Number.parseFloat(computed.fontSize) || 16
+
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+    const caretIndex = target.selectionStart
+    if (caretIndex === null) return null
+
+    const rect = target.getBoundingClientRect()
+    const mirror = document.createElement('div')
+    mirror.style.position = 'fixed'
+    mirror.style.left = `${rect.left}px`
+    mirror.style.top = `${rect.top}px`
+    mirror.style.width = `${target.clientWidth}px`
+    mirror.style.height = `${target.clientHeight}px`
+    mirror.style.boxSizing = computed.boxSizing
+    mirror.style.padding = computed.padding
+    mirror.style.border = computed.border
+    mirror.style.font = computed.font
+    mirror.style.letterSpacing = computed.letterSpacing
+    mirror.style.wordSpacing = computed.wordSpacing
+    mirror.style.textAlign = computed.textAlign
+    mirror.style.textIndent = computed.textIndent
+    mirror.style.textTransform = computed.textTransform
+    mirror.style.whiteSpace = target instanceof HTMLTextAreaElement ? 'pre-wrap' : 'pre'
+    mirror.style.overflowWrap = target instanceof HTMLTextAreaElement ? 'break-word' : 'normal'
+    mirror.style.overflow = 'hidden'
+    mirror.style.visibility = 'hidden'
+
+    const value = target.value
+    mirror.append(document.createTextNode(value.slice(0, caretIndex)))
+    const marker = document.createElement('span')
+    marker.textContent = '\u200b'
+    mirror.append(marker, document.createTextNode(value.slice(caretIndex) || '.'))
+    document.body.append(mirror)
+    mirror.scrollLeft = target.scrollLeft
+    mirror.scrollTop = target.scrollTop
+    const markerRect = marker.getBoundingClientRect()
+    const position = { left: markerRect.left, top: markerRect.top, height: lineHeight }
+    mirror.remove()
+    return position
+  }
+
+  const selection = window.getSelection()
+  if (!selection?.isCollapsed || !selection.focusNode || !target.contains(selection.focusNode)) {
+    return null
+  }
+  const range = document.createRange()
+  range.setStart(selection.focusNode, selection.focusOffset)
+  range.collapse(true)
+  const rect = range.getBoundingClientRect()
+  if (rect.width === 0 && rect.height === 0) {
+    const targetRect = target.getBoundingClientRect()
+    return {
+      left: targetRect.left + (Number.parseFloat(computed.paddingLeft) || 0),
+      top: targetRect.top + (Number.parseFloat(computed.paddingTop) || 0),
+      height: lineHeight
+    }
+  }
+  return { left: rect.left, top: rect.top, height: rect.height || lineHeight }
+}
+
+function ChristmasTextCursor(): React.JSX.Element | null {
+  const [position, setPosition] = useState<ChristmasCaretPosition | null>(null)
+
+  useEffect(() => {
+    let activeTarget: HTMLElement | null = null
+    const update = (target: EventTarget | null = document.activeElement): void => {
+      if (activeTarget) activeTarget.removeAttribute('data-christmas-caret-hidden')
+      activeTarget = null
+      if (
+        !document.documentElement.hasAttribute('data-december-season') ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        setPosition(null)
+        return
+      }
+      if (!(target instanceof HTMLElement)) return
+      const isTextInput =
+        target instanceof HTMLInputElement &&
+        !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file'].includes(
+          target.type
+        )
+      if (!isTextInput && !(target instanceof HTMLTextAreaElement) && !target.isContentEditable) {
+        setPosition(null)
+        return
+      }
+      const caretPosition = getChristmasCaretPosition(target)
+      if (!caretPosition) {
+        setPosition(null)
+        return
+      }
+      activeTarget = target
+      target.setAttribute('data-christmas-caret-hidden', '')
+      setPosition(caretPosition)
+    }
+    const onFocus = (event: FocusEvent): void => update(event.target)
+    const onFocusOut = (): void => {
+      if (activeTarget) activeTarget.removeAttribute('data-christmas-caret-hidden')
+      activeTarget = null
+      setPosition(null)
+      window.setTimeout(() => update(), 0)
+    }
+    const onSelectionChange = (): void => update()
+
+    document.addEventListener('focusin', onFocus)
+    document.addEventListener('focusout', onFocusOut)
+    document.addEventListener('input', onSelectionChange)
+    document.addEventListener('keyup', onSelectionChange)
+    document.addEventListener('click', onSelectionChange)
+    document.addEventListener('selectionchange', onSelectionChange)
+    document.addEventListener('scroll', onSelectionChange, true)
+    window.addEventListener('resize', onSelectionChange)
+    return () => {
+      document.removeEventListener('focusin', onFocus)
+      document.removeEventListener('focusout', onFocusOut)
+      document.removeEventListener('input', onSelectionChange)
+      document.removeEventListener('keyup', onSelectionChange)
+      document.removeEventListener('click', onSelectionChange)
+      document.removeEventListener('selectionchange', onSelectionChange)
+      document.removeEventListener('scroll', onSelectionChange, true)
+      window.removeEventListener('resize', onSelectionChange)
+      activeTarget?.removeAttribute('data-christmas-caret-hidden')
+    }
+  }, [])
+
+  return position ? (
+    <span
+      className="christmas-text-cursor pointer-events-none fixed z-[100]"
+      style={{ left: position.left, top: position.top, height: position.height }}
+      aria-hidden="true"
+    />
+  ) : null
+}
+
 type ActiveView =
   | 'dashboard'
   | 'installment-overview'
@@ -330,12 +475,29 @@ function Workspace({
     setActiveView(paymentOriginView(paymentRoute?.origin ?? 'active'))
   }
 
-  const selectView = (view: ActiveView): void => {
-    if (paymentRoute) window.location.hash = ''
-    setPaymentRoute(undefined)
-    setCashierReportInitialTab(undefined)
-    setActiveView(view)
-  }
+  const selectView = useCallback(
+    (view: ActiveView): void => {
+      if (paymentRoute) window.location.hash = ''
+      setPaymentRoute(undefined)
+      setCashierReportInitialTab(undefined)
+      setActiveView(view)
+    },
+    [paymentRoute]
+  )
+
+  useEffect(
+    () =>
+      window.windowControls?.onWorkspaceRequested((workspace) => {
+        const destinations = {
+          dashboard: 'dashboard',
+          'cashier-reports': 'cashier-reports',
+          'in-house-accounts': 'in-house-active-accounts',
+          'finance-accounts': 'finance-accounts'
+        } satisfies Record<AppWorkspace, ActiveView>
+        selectView(destinations[workspace])
+      }),
+    [selectView]
+  )
 
   return (
     <SidebarProvider defaultOpen={false} className="h-full min-h-0 overflow-hidden bg-workspace">
@@ -526,8 +688,10 @@ function Workspace({
   )
 }
 
-function App(): React.JSX.Element {
+function MainApp(): React.JSX.Element {
+  const [restoringSession, setRestoringSession] = useState(true)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [logoutError, setLogoutError] = useState<string>()
   const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser>()
   const [isDark, setIsDark] = useState(() => {
     return localStorage.getItem(THEME_STORAGE_KEY) === 'dark'
@@ -541,6 +705,38 @@ function App(): React.JSX.Element {
   const [receivedPaymentReceipts, setReceivedPaymentReceipts] = useState<
     CrossBranchPaymentReceipt[]
   >([])
+
+  useEffect(() => {
+    let active = true
+    void window.api.auth
+      .currentSession()
+      .then((user) => {
+        if (!active || !user) return
+        setSelectedBranch(user.role === 'ADMIN' ? 'All Branch' : user.branch)
+        setAuthenticatedUser(user)
+        setIsLoggedIn(true)
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setRestoringSession(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const documentElement = document.documentElement
+    let timeout: number
+    const updateSeason = (): void => {
+      const now = new Date()
+      documentElement.toggleAttribute('data-december-season', now.getMonth() === 11)
+      const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+      timeout = window.setTimeout(updateSeason, Math.max(1000, nextMonth.getTime() - now.getTime()))
+    }
+    updateSeason()
+    return () => window.clearTimeout(timeout)
+  }, [])
 
   useEffect(
     () =>
@@ -582,7 +778,13 @@ function App(): React.JSX.Element {
     setHidePesoSign(hidden)
   }
   const logout = useCallback(async (): Promise<void> => {
-    await window.api.auth.logout()
+    setLogoutError(undefined)
+    try {
+      await window.api.auth.logout()
+    } catch {
+      setLogoutError('Could not sign out or disable automatic sign-in. Try again.')
+      return
+    }
     window.location.hash = ''
     setAuthenticatedUser(undefined)
     setIsLoggedIn(false)
@@ -601,6 +803,15 @@ function App(): React.JSX.Element {
   return (
     <NotificationProvider>
       <div className="app-window-surface relative flex h-full min-h-0 w-full flex-col bg-background text-foreground">
+        <ChristmasTextCursor />
+        {logoutError && (
+          <p
+            role="alert"
+            className="absolute inset-x-8 top-10 z-50 rounded-md border border-destructive bg-background p-3 text-sm text-destructive"
+          >
+            {logoutError}
+          </p>
+        )}
         <div
           aria-label="Window drag area"
           className="window-drag-region absolute inset-x-0 top-0 z-40 h-8"
@@ -641,7 +852,11 @@ function App(): React.JSX.Element {
         <div className="relative min-h-0 flex-1">
           <Toaster theme={isDark ? 'dark' : 'light'} />
           <UpdateNotifications />
-          {isLoggedIn && authenticatedUser ? (
+          {restoringSession ? (
+            <main className="flex h-full items-center justify-center text-sm text-muted-foreground">
+              Opening workspace…
+            </main>
+          ) : isLoggedIn && authenticatedUser ? (
             <ActiveReportProvider user={authenticatedUser}>
               <div className="h-full w-full">
                 <Workspace
@@ -687,4 +902,6 @@ function App(): React.JSX.Element {
   )
 }
 
-export default App
+export default function App(): React.JSX.Element {
+  return window.location.hash === '#desktop-widget' ? <DesktopDashboardWidget /> : <MainApp />
+}

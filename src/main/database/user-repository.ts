@@ -38,13 +38,12 @@ export class UserRepository {
     if (user.role !== 'ADMIN' && user.role !== 'CASHIER') {
       throw new AppError('FORBIDDEN', 'This account role is not supported.')
     }
-    const branch = user.role === 'CASHIER' ? this.cashierLoginBranch() : this.activeBranch(user.branch_id)
+    const branch =
+      user.role === 'CASHIER' ? this.cashierLoginBranch() : this.activeBranch(user.branch_id)
     if (!branch) throw new AppError('NOT_FOUND', 'Your assigned branch was not found.')
     if (user.role === 'CASHIER') {
       const assigned = this.db
-        .prepare(
-          'SELECT 1 FROM user_branch_assignments WHERE user_id = ? AND branch_id = ?'
-        )
+        .prepare('SELECT 1 FROM user_branch_assignments WHERE user_id = ? AND branch_id = ?')
         .get(user.id, branch.id)
       if (!assigned)
         throw new AppError(
@@ -61,6 +60,22 @@ export class UserRepository {
       role: user.role,
       branchId: branch.id,
       branch: user.role === 'ADMIN' ? 'All Branch' : (branch.name as AuthenticatedUser['branch'])
+    }
+  }
+
+  verifyCurrentAdminCredentials(userId: string, request: LoginRequest): void {
+    const user = this.db
+      .prepare(
+        `SELECT username, password_hash FROM users
+          WHERE id = ? AND role = 'ADMIN' AND is_active = 1`
+      )
+      .get(userId) as Pick<UserRow, 'username' | 'password_hash'> | undefined
+    if (
+      !user ||
+      user.username.toLowerCase() !== request.username.trim().toLowerCase() ||
+      !verifyPassword(request.password, user.password_hash)
+    ) {
+      throw new AppError('VALIDATION_ERROR', 'Enter the credentials for this administrator.')
     }
   }
 

@@ -27,6 +27,15 @@ export class AuthService {
     return 'local'
   }
 
+  currentSession(): AuthenticatedUser | null {
+    return this.session ?? null
+  }
+
+  confirmCurrentAdminCredentials(request: LoginRequest): void {
+    const current = this.requireAdmin()
+    this.repository.verifyCurrentAdminCredentials(current.id, request)
+  }
+
   async logout(): Promise<void> {
     this.session = undefined
   }

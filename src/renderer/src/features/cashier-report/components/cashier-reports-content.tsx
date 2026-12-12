@@ -1473,6 +1473,31 @@ function EntryFormActions({
   )
 }
 
+function SnowfallBurst({ onComplete }: { onComplete: () => void }): React.JSX.Element {
+  React.useEffect(() => {
+    const timeout = window.setTimeout(onComplete, 2800)
+    return () => window.clearTimeout(timeout)
+  }, [onComplete])
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[100] overflow-hidden" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, index) => (
+        <span
+          key={index}
+          className="cash-report-snowflake absolute -top-6 text-foreground drop-shadow-sm"
+          style={{
+            left: `${5 + index * 8}%`,
+            animationDelay: `${(index % 4) * 110}ms`,
+            fontSize: `${12 + (index % 3) * 3}px`
+          }}
+        >
+          ❄
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function EntryFormPanel({
   tab,
   onSave,
@@ -1654,6 +1679,7 @@ export function CashierReportsContent({
   const [isEntryFormVisible, setIsEntryFormVisible] = React.useState(false)
   const [isEntryFormSaving, setIsEntryFormSaving] = React.useState(false)
   const [isEntryFormDirty, setIsEntryFormDirty] = React.useState(false)
+  const [snowfallId, setSnowfallId] = React.useState(0)
   const [entrySaveError, setEntrySaveError] = React.useState<string>()
   const [confirmation, setConfirmation] = React.useState<{
     title: string
@@ -2042,6 +2068,7 @@ export function CashierReportsContent({
             amountCentavos: parseAmountToCentavos(String(form.get('expenses-amount') || '0')),
             ...(formMode === 'duplicate' && formEntry ? { duplicatedFromId: formEntry.id } : {})
           })
+          setSnowfallId((id) => id + 1)
           setIsEntryFormDirty(false)
           setIsEntryFormVisible(false)
         } catch {
@@ -2095,6 +2122,7 @@ export function CashierReportsContent({
             title: formMode === 'duplicate' ? 'Payment duplicated.' : 'Payment saved.'
           })
         }
+        setSnowfallId((id) => id + 1)
         await refreshEntries()
         setIsEntryFormDirty(false)
         setIsEntryFormVisible(false)
@@ -2236,11 +2264,14 @@ export function CashierReportsContent({
       className={
         isSummaryCompact
           ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
-          : 'grid min-h-0 min-w-0 flex-1 grid-cols-[fit-content(26rem)_minmax(0,1fr)] overflow-hidden bg-workspace'
+          : 'grid min-h-0 min-w-0 flex-1 grid-cols-[20rem_minmax(0,1fr)] overflow-hidden bg-workspace'
       }
     >
+      {snowfallId > 0 && (
+        <SnowfallBurst key={snowfallId} onComplete={() => setSnowfallId(0)} />
+      )}
       {!isSummaryCompact && (
-        <div className="flex min-h-0 min-w-[19rem] flex-col border-r">
+        <div className="flex min-h-0 min-w-0 flex-col border-r">
           <ReportSummary
             key={reportId}
             refreshKey={summaryRefreshKey}

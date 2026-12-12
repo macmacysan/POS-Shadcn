@@ -1,5 +1,7 @@
 import type {
+  DashboardWidgetData,
   DashboardOverview,
+  DailyReportRangeSnapshotResponse,
   PdfReportCharts,
   DailyReportRangeSnapshotRequest
 } from '../../shared/contracts'
@@ -78,10 +80,11 @@ export function adminDashboard(
 export function adminPdfCharts(
   snapshots: GoogleDriveSnapshotService,
   date: string,
-  branch?: string
+  branch?: string,
+  historyYears?: 5
 ): PdfReportCharts {
   const rows = snapshots.readBranches(branch, (db, name) =>
-    new DashboardRepository(db).getPdfCharts(date, { branch: name, label: '' })
+    new DashboardRepository(db).getPdfCharts(date, { branch: name, label: '' }, historyYears)
   )
   return {
     ...sumFields(
@@ -113,14 +116,42 @@ export function adminPdfCharts(
     monthlyCashFlow: series(
       rows.flatMap((row) => row.monthlyCashFlow),
       'month',
-      ['cashReceiptsCentavos', 'expenseCentavos', 'drawingsCentavos', 'operatingResultCentavos']
+      [
+        'cashReceiptsCentavos',
+        'expenseCentavos',
+        'drawingsCentavos',
+        'operatingResultCentavos',
+        'inHouseCollectionsCentavos',
+        'financeDownpaymentsCentavos'
+      ]
     )
   }
 }
+
+export function adminWidgetAccountSummary(
+  snapshots: GoogleDriveSnapshotService,
+  branch?: string
+): Pick<
+  DashboardWidgetData,
+  'inHouseActiveAccountCount' | 'financeAccountCount' | 'financeBalanceCentavos'
+> {
+  const rows = snapshots.readBranches(branch, (db, name) =>
+    new DashboardRepository(db).getWidgetAccountSummary({ branch: name, label: '' })
+  )
+  return rows.reduce(
+    (summary, row) => ({
+      inHouseActiveAccountCount: summary.inHouseActiveAccountCount + row.inHouseActiveAccountCount,
+      financeAccountCount: summary.financeAccountCount + row.financeAccountCount,
+      financeBalanceCentavos: summary.financeBalanceCentavos + row.financeBalanceCentavos
+    }),
+    { inHouseActiveAccountCount: 0, financeAccountCount: 0, financeBalanceCentavos: 0 }
+  )
+}
+
 export function adminReportRange(
   snapshots: GoogleDriveSnapshotService,
   request: DailyReportRangeSnapshotRequest
-) {
+): DailyReportRangeSnapshotResponse {
   const rows = snapshots
     .readBranches(request.branch, (db, branch) => {
       const repository = new DailyReportRepository(db)

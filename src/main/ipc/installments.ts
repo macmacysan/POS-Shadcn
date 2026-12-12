@@ -14,6 +14,7 @@ import {
   installmentAttentionRequestSchema,
   installmentListRequestSchema,
   installmentPaymentWorkspaceRequestSchema,
+  installmentScheduleAppendRequestSchema,
   installmentHistoryRequestSchema,
   installmentRestoreStatusRequestSchema,
   installmentTransitionRequestSchema
@@ -166,6 +167,15 @@ export function registerInstallmentIpc(
     try {
       const request = installmentCreatePaymentRequestSchema.parse(input)
       await service.createPayment({ ...request, actorUserId: authService.requireSession().id })
+      onCommitted?.()
+    } catch (error) {
+      return rethrowIpcError(error)
+    }
+  })
+
+  ipcMain.handle(installmentIpcChannels.appendSchedule, async (_event, input: unknown) => {
+    try {
+      await service.appendSchedule(installmentScheduleAppendRequestSchema.parse(input))
       onCommitted?.()
     } catch (error) {
       return rethrowIpcError(error)

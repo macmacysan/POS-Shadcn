@@ -30,6 +30,7 @@ import { CatalogOptionsSettings } from '@/components/layout/catalog-options-sett
 import { InstallmentRulesSettings } from '@/components/layout/installment-rules-settings'
 import { CashierLoginBranchSettings } from '@/components/layout/cashier-login-branch-settings'
 import { PortableDatabaseSettings } from '@/components/layout/portable-database-settings'
+import { AdminStartupSettings } from '@/components/layout/admin-startup-settings'
 import type { LoginBranch } from '@/../../shared/contracts'
 
 const teams = [
@@ -232,6 +233,7 @@ export function SidebarLeft({
               <TabsContent value="administration" className="min-h-0 overflow-y-auto px-6 py-5">
                 {settingsSection === 'administration' && (
                   <div className="flex max-w-4xl flex-col gap-6">
+                    <AdminStartupSettings />
                     <section className="flex max-w-2xl flex-col gap-1.5">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-medium">Operational configuration</p>

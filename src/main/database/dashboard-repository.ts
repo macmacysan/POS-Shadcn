@@ -6,6 +6,35 @@ type Scope = { branch?: string | null; label: string }
 export class DashboardRepository {
   constructor(private readonly db: AppDatabase) {}
 
+  getWidgetAccountSummary(scope: Scope): {
+    inHouseActiveAccountCount: number
+    financeAccountCount: number
+    financeBalanceCentavos: number
+  } {
+    const branch = scope.branch ?? null
+    const inHouse = this.db
+      .prepare(
+        `SELECT COUNT(DISTINCT c.account_id) AS account_count
+           FROM installment_contracts c
+           JOIN accounts a ON a.id = c.account_id AND a.status = 'ACTIVE'
+           JOIN branches b ON b.id = c.branch_id
+          WHERE c.status = 'ACTIVE' AND (? IS NULL OR b.name = ?)`
+      )
+      .get(branch, branch) as { account_count: number }
+    const finance = this.db
+      .prepare(
+        `SELECT COUNT(*) AS account_count, COALESCE(SUM(balance_centavos), 0) AS balance_centavos
+           FROM finance_accounts
+          WHERE status = 'POSTED' AND (? IS NULL OR branch = ?)`
+      )
+      .get(branch, branch) as { account_count: number; balance_centavos: number }
+    return {
+      inHouseActiveAccountCount: inHouse.account_count,
+      financeAccountCount: finance.account_count,
+      financeBalanceCentavos: finance.balance_centavos
+    }
+  }
+
   getOverview(businessDate: string, rangeDays: 7 | 14 | 30, scope: Scope): DashboardOverview {
     const branch = scope.branch ?? null
     const reports = this.db
@@ -73,7 +102,8 @@ export class DashboardRepository {
       .prepare(
         `SELECT COALESCE(SUM(downpayment_centavos), 0) AS amount_centavos
            FROM finance_accounts
-          WHERE COALESCE(paid_date, date_released) = ? AND (? IS NULL OR branch = ?)`
+          WHERE status = 'POSTED' AND COALESCE(paid_date, date_released) = ?
+            AND (? IS NULL OR branch = ?)`
       )
       .get(businessDate, branch, branch) as { amount_centavos: number }
     const collectionTrend = this.db
@@ -106,7 +136,7 @@ export class DashboardRepository {
            SELECT COALESCE(paid_date, date_released) AS business_date,
                   SUM(downpayment_centavos) AS amount_centavos
              FROM finance_accounts
-            WHERE COALESCE(paid_date, date_released)
+            WHERE status = 'POSTED' AND COALESCE(paid_date, date_released)
                   BETWEEN date(?, '-' || (? - 1) || ' days') AND ?
               AND (? IS NULL OR branch = ?)
             GROUP BY COALESCE(paid_date, date_released)
@@ -297,8 +327,12 @@ export class DashboardRepository {
     }
   }
 
-  getPdfCharts(businessDate: string, scope: Scope): PdfReportCharts {
+  getPdfCharts(businessDate: string, scope: Scope, historyYears?: 5): PdfReportCharts {
     const branch = scope.branch ?? null
+    const periodStart =
+      historyYears === 5
+        ? "date(?, 'start of year', '-4 years')"
+        : "date(?, 'start of month', '-11 months')"
     const weeklyCashReceipts = this.db
       .prepare(
         `WITH RECURSIVE dates(business_date) AS (
@@ -324,14 +358,14 @@ export class DashboardRepository {
     const monthlyCashFlow = this.db
       .prepare(
         `WITH RECURSIVE months(month) AS (
-           SELECT date(?, 'start of month', '-11 months')
+           SELECT ${periodStart}
            UNION ALL SELECT date(month, '+1 month') FROM months WHERE month < date(?, 'start of month')
          ), sales AS (
            SELECT strftime('%Y-%m', dr.business_date) AS month, SUM(rt.amount_centavos) AS amount_centavos
              FROM daily_receipt_totals rt
              JOIN daily_reports dr ON dr.id = rt.daily_report_id AND dr.status <> 'VOIDED'
              JOIN branches b ON b.id = dr.branch_id
-            WHERE dr.business_date BETWEEN date(?, 'start of month', '-11 months') AND ?
+            WHERE dr.business_date BETWEEN ${periodStart} AND ?
               AND (? IS NULL OR b.name = ?)
             GROUP BY month
          ), expense_totals AS (
@@ -342,17 +376,40 @@ export class DashboardRepository {
              JOIN daily_reports dr ON dr.id = e.report_id AND dr.status <> 'VOIDED'
              JOIN branches b ON b.id = dr.branch_id
             WHERE e.status = 'POSTED'
-              AND dr.business_date BETWEEN date(?, 'start of month', '-11 months') AND ?
+              AND dr.business_date BETWEEN ${periodStart} AND ?
               AND (? IS NULL OR b.name = ?)
+            GROUP BY month
+         ), in_house_totals AS (
+           SELECT strftime('%Y-%m', p.payment_date) AS month,
+                  SUM(p.amount_centavos) AS amount_centavos
+             FROM in_house_payments p
+             JOIN installment_contracts c ON c.id = p.contract_id AND c.status <> 'VOIDED'
+             JOIN branches b ON b.id = c.branch_id
+            WHERE p.status = 'POSTED' AND p.collection_branch_id IS NULL
+              AND p.payment_date BETWEEN ${periodStart} AND ?
+              AND (? IS NULL OR b.name = ?)
+            GROUP BY month
+         ), finance_totals AS (
+           SELECT strftime('%Y-%m', COALESCE(paid_date, date_released)) AS month,
+                  SUM(downpayment_centavos) AS amount_centavos
+             FROM finance_accounts
+            WHERE status = 'POSTED'
+              AND COALESCE(paid_date, date_released)
+                  BETWEEN ${periodStart} AND ?
+              AND (? IS NULL OR branch = ?)
             GROUP BY month
          )
          SELECT strftime('%Y-%m', months.month) AS month,
                 COALESCE(sales.amount_centavos, 0) AS cash_receipts_centavos,
                 COALESCE(expense_totals.amount_centavos, 0) AS expense_centavos,
-                COALESCE(expense_totals.drawings_centavos, 0) AS drawings_centavos
+                COALESCE(expense_totals.drawings_centavos, 0) AS drawings_centavos,
+                COALESCE(in_house_totals.amount_centavos, 0) AS in_house_centavos,
+                COALESCE(finance_totals.amount_centavos, 0) AS finance_centavos
            FROM months
            LEFT JOIN sales ON sales.month = strftime('%Y-%m', months.month)
            LEFT JOIN expense_totals ON expense_totals.month = strftime('%Y-%m', months.month)
+           LEFT JOIN in_house_totals ON in_house_totals.month = strftime('%Y-%m', months.month)
+           LEFT JOIN finance_totals ON finance_totals.month = strftime('%Y-%m', months.month)
           ORDER BY months.month`
       )
       .all(
@@ -365,8 +422,23 @@ export class DashboardRepository {
         businessDate,
         businessDate,
         branch,
+        branch,
+        businessDate,
+        businessDate,
+        branch,
+        branch,
+        businessDate,
+        businessDate,
+        branch,
         branch
-      ) as Array<{ month: string; cash_receipts_centavos: number; expense_centavos: number; drawings_centavos: number }>
+      ) as Array<{
+      month: string
+      cash_receipts_centavos: number
+      expense_centavos: number
+      drawings_centavos: number
+      in_house_centavos: number
+      finance_centavos: number
+    }>
     const overdue = this.db
       .prepare(
         `SELECT COUNT(*) AS overdue_account_count,
@@ -412,6 +484,8 @@ export class DashboardRepository {
         cashReceiptsCentavos: row.cash_receipts_centavos,
         expenseCentavos: row.expense_centavos,
         drawingsCentavos: row.drawings_centavos,
+        inHouseCollectionsCentavos: row.in_house_centavos,
+        financeDownpaymentsCentavos: row.finance_centavos,
         operatingResultCentavos:
           row.cash_receipts_centavos - row.expense_centavos - row.drawings_centavos
       })),

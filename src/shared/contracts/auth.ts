@@ -56,6 +56,7 @@ export const authIpcChannels = {
   login: 'auth:login',
   createAccount: 'auth:create-account',
   getMode: 'auth:get-mode',
+  currentSession: 'auth:current-session',
   switchBranch: 'auth:switch-branch',
   getCashierLoginBranch: 'auth:get-cashier-login-branch',
   getLoginPreview: 'auth:get-login-preview',
@@ -71,6 +72,7 @@ export type AuthApi = {
     login(request: LoginRequest): Promise<AuthenticatedUser>
     createAccount(request: CreateAccountRequest): Promise<void>
     getMode(): Promise<AuthMode>
+    currentSession(): Promise<AuthenticatedUser | null>
     switchBranch(request: z.infer<typeof switchBranchRequestSchema>): Promise<AuthenticatedUser>
     getCashierLoginBranch(): Promise<FinanceBranch | undefined>
     getLoginPreview(): Promise<LoginPreview | null>

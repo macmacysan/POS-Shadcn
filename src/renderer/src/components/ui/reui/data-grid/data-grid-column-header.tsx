@@ -285,6 +285,7 @@ function DataGridColumnHeaderInner<TData, TValue>({
           <DropdownMenuTrigger
             render={
               <Button
+                snow={false}
                 variant="ghost"
                 className={headerButtonClassName}
                 disabled={isLoading || recordCount === 0}
@@ -301,6 +302,7 @@ function DataGridColumnHeaderInner<TData, TValue>({
         </DropdownMenu>
         {props.tableLayout?.columnsPinnable && canPin && isPinned && (
           <Button
+            snow={false}
             size="icon-sm"
             variant="ghost"
             className="rounded-lg -me-1 size-7"
@@ -319,6 +321,7 @@ function DataGridColumnHeaderInner<TData, TValue>({
     return (
       <div className="-ms-2 flex h-full items-center">
         <Button
+          snow={false}
           variant="ghost"
           className={headerButtonClassName}
           disabled={isLoading || recordCount === 0}

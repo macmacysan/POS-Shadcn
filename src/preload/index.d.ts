@@ -1,6 +1,7 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 import type {
   AuthApi,
+  StartupApi,
   CatalogOptionsApi,
   DashboardApi,
   DailyReportsApi,
@@ -28,6 +29,7 @@ declare global {
       InstallmentRulesApi &
       FinanceAccountsApi &
       AuthApi &
+      StartupApi &
       CatalogOptionsApi &
       DashboardApi &
       DailyReportsApi &

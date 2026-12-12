@@ -2,7 +2,7 @@ import { cashierSummary, initialReceiptVisibility } from '../lib/cashier-summary
 import * as React from 'react'
 import * as XLSX from 'xlsx'
 import { format, parseISO } from 'date-fns'
-import { Check, CircleAlert, FileDown, SlidersHorizontal } from 'lucide-react'
+import { Check, CircleAlert, FileDown, Gift, SlidersHorizontal, Snowflake } from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -166,30 +166,30 @@ function DeliveryProgressDialog({
           <div className="relative mb-6 h-16" aria-label="Report delivery flight path">
             <div className="absolute left-4 right-4 top-8 border-t border-dashed border-border" />
             <div
-              className="report-delivery-bird absolute top-1 text-primary"
+              className="report-delivery-gift absolute top-1 text-destructive"
               style={{ left: `calc(${landingAt * 50}% + ${landingAt === 0 ? '0' : '2px'})` }}
               aria-hidden="true"
             >
-              <svg
-                viewBox="0 0 32 24"
-                className="size-8"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M2 14c5-8 10-8 14 0 4-5 8-5 14 0" />
-                <path d="M16 14v6" />
-              </svg>
+              <Gift className="size-8" />
             </div>
+            {[12, 36, 64, 88].map((left, index) => (
+              <Snowflake
+                key={left}
+                className="report-delivery-snowflake absolute size-3 text-muted-foreground/70"
+                style={{ left: `${left}%`, animationDelay: `${index * 180}ms` }}
+                aria-hidden="true"
+              />
+            ))}
             <div className="absolute inset-x-0 top-7 flex justify-between px-4" aria-hidden="true">
               {steps.map((step) => (
                 <span
                   key={step.id}
                   className={cn(
                     'size-3 rounded-full border-2 bg-background',
-                    step.status === 'done' && 'border-primary bg-primary',
+                    step.status === 'done' && 'border-status-success bg-status-success',
                     step.status === 'failed' && 'border-destructive bg-destructive',
-                    step.status === 'processing' && 'border-primary report-delivery-checkpoint'
+                    step.status === 'processing' &&
+                      'border-status-success report-delivery-checkpoint'
                   )}
                 />
               ))}

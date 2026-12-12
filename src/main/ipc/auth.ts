@@ -27,7 +27,8 @@ export function registerAuthIpc(
   initialRecovery?: {
     required(): boolean
     restore(branch: ReturnType<typeof cashierLoginBranchSchema.parse>): Promise<void>
-  }
+  },
+  onLogout?: () => void
 ): void {
   ipcMain.handle(authIpcChannels.login, async (_event, input: unknown) => {
     try {
@@ -53,6 +54,7 @@ export function registerAuthIpc(
     }
   })
   ipcMain.handle(authIpcChannels.getMode, () => service.getMode())
+  ipcMain.handle(authIpcChannels.currentSession, () => service.currentSession())
   ipcMain.handle(authIpcChannels.switchBranch, (_event, input: unknown) => {
     try {
       return service.switchBranch(switchBranchRequestSchema.parse(input).branch)
@@ -93,5 +95,12 @@ export function registerAuthIpc(
       throwIpcError(error)
     }
   })
-  ipcMain.handle(authIpcChannels.logout, () => service.logout())
+  ipcMain.handle(authIpcChannels.logout, async () => {
+    try {
+      onLogout?.()
+      await service.logout()
+    } catch (error) {
+      throwIpcError(error)
+    }
+  })
 }

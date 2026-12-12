@@ -468,6 +468,7 @@ export function InstallmentPaymentWorkspace({
   const [paymentToVoid, setPaymentToVoid] = React.useState<InHousePaymentRecord>()
   const [isWarrantyServiceOpen, setIsWarrantyServiceOpen] = React.useState(false)
   const [isWarrantyServiceSaving, setIsWarrantyServiceSaving] = React.useState(false)
+  const [isAppendingSchedule, setIsAppendingSchedule] = React.useState(false)
   const [schedulePreview, setSchedulePreview] = React.useState<{ pdfBase64: string }>()
   const [isPreparingSchedulePreview, setIsPreparingSchedulePreview] = React.useState(false)
   const [scheduleVerticalAdjustmentInches, setScheduleVerticalAdjustmentInches] = React.useState(0)
@@ -498,6 +499,15 @@ export function InstallmentPaymentWorkspace({
     workspace?.contractStatus === 'ACTIVE' &&
     workspace.accountStatus === 'ACTIVE' &&
     (workspace.account.branch !== ownBranch || workspace.outstandingBalanceCentavos > 0)
+  const canAppendSchedule =
+    Boolean(ownBranch) &&
+    workspace?.contractStatus === 'ACTIVE' &&
+    workspace.accountStatus === 'ACTIVE' &&
+    workspace.account.branch === ownBranch &&
+    Boolean(workspace.schedules.some((schedule) => !schedule.isService && !schedule.isRestructured)) &&
+    workspace.schedules
+      .filter((schedule) => !schedule.isService && !schedule.isRestructured)
+      .every((schedule) => schedule.status === 'PAID')
   const canAdjustPayment =
     workspace?.account.branch === ownBranch &&
     workspace?.contractStatus === 'ACTIVE' &&
@@ -821,6 +831,24 @@ export function InstallmentPaymentWorkspace({
     }
   }
 
+  const appendSchedule = async (): Promise<void> => {
+    if (!workspace || !canAppendSchedule || isAppendingSchedule) return
+    setIsAppendingSchedule(true)
+    try {
+      await window.api.installments.appendSchedule({
+        accountId,
+        contractId: workspace.contractId
+      })
+      await load()
+      window.dispatchEvent(new Event('installments:changed'))
+      notify({ type: 'success', title: 'Payment schedule row added.' })
+    } catch {
+      notify({ type: 'error', title: 'Payment schedule row could not be added.' })
+    } finally {
+      setIsAppendingSchedule(false)
+    }
+  }
+
   const openWarrantyService = (): void => {
     setIsWarrantyServiceOpen(true)
   }
@@ -968,6 +996,18 @@ export function InstallmentPaymentWorkspace({
                   </TabsTrigger>
                 </TabsList>
                 <div className="flex items-center gap-2">
+                  {activeTab === 'schedule' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={!canAppendSchedule || isAppendingSchedule}
+                      onClick={() => void appendSchedule()}
+                    >
+                      <Plus data-icon="inline-start" />
+                      {isAppendingSchedule ? 'Adding…' : 'Add schedule row'}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"

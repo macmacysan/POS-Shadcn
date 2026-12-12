@@ -19,6 +19,8 @@ import {
   type EntryHistoryApi,
   entryHistoryIpcChannels,
   type AuthApi,
+  type StartupApi,
+  startupIpcChannels,
   type CatalogOptionsApi,
   type DashboardApi,
   type DailyReportsApi,
@@ -32,6 +34,7 @@ import {
   type ProductCatalogApi,
   productCatalogIpcChannels,
   windowIpcChannels,
+  appWorkspaceSchema,
   type WindowControlsApi,
   type GoogleSyncApi,
   googleSyncIpcChannels,
@@ -53,6 +56,7 @@ const api: ExpensesApi &
   InstallmentRulesApi &
   FinanceAccountsApi &
   AuthApi &
+  StartupApi &
   CatalogOptionsApi &
   DashboardApi &
   DailyReportsApi &
@@ -77,6 +81,7 @@ const api: ExpensesApi &
     login: (request) => ipcRenderer.invoke(authIpcChannels.login, request),
     createAccount: (request) => ipcRenderer.invoke(authIpcChannels.createAccount, request),
     getMode: () => ipcRenderer.invoke(authIpcChannels.getMode),
+    currentSession: () => ipcRenderer.invoke(authIpcChannels.currentSession),
     switchBranch: (request) => ipcRenderer.invoke(authIpcChannels.switchBranch, request),
     getCashierLoginBranch: () => ipcRenderer.invoke(authIpcChannels.getCashierLoginBranch),
     getLoginPreview: () => ipcRenderer.invoke(authIpcChannels.getLoginPreview),
@@ -94,8 +99,13 @@ const api: ExpensesApi &
       return () => ipcRenderer.removeListener(authIpcChannels.accountSyncCompleted, handler)
     }
   },
+  startup: {
+    get: () => ipcRenderer.invoke(startupIpcChannels.get),
+    set: (request) => ipcRenderer.invoke(startupIpcChannels.set, request)
+  },
   dashboard: {
     get: (request) => ipcRenderer.invoke(dashboardIpcChannels.get, request),
+    getWidget: (request) => ipcRenderer.invoke(dashboardIpcChannels.widget, request),
     getPdfCharts: (request) => ipcRenderer.invoke(dashboardIpcChannels.pdfCharts, request)
   },
   dailyReports: {
@@ -164,7 +174,8 @@ const api: ExpensesApi &
       ipcRenderer.invoke(installmentIpcChannels.paymentWorkspace, request),
     listHistory: (request) => ipcRenderer.invoke(installmentIpcChannels.history, request),
     createPayment: (request) => ipcRenderer.invoke(installmentIpcChannels.createPayment, request),
-    adjustPayment: (request) => ipcRenderer.invoke(installmentIpcChannels.adjustPayment, request)
+    adjustPayment: (request) => ipcRenderer.invoke(installmentIpcChannels.adjustPayment, request),
+    appendSchedule: (request) => ipcRenderer.invoke(installmentIpcChannels.appendSchedule, request)
   },
   installmentRules: {
     getActive: () => ipcRenderer.invoke(installmentRulesIpcChannels.getActive),
@@ -257,6 +268,16 @@ const windowControls: WindowControlsApi | undefined =
         close: () => ipcRenderer.invoke(windowIpcChannels.close),
         isMaximized: () => ipcRenderer.invoke(windowIpcChannels.isMaximized),
         showSystemMenu: () => ipcRenderer.invoke(windowIpcChannels.showSystemMenu),
+        openWorkspace: (workspace) =>
+          ipcRenderer.invoke(windowIpcChannels.openWorkspace, workspace),
+        onWorkspaceRequested: (listener) => {
+          const handler = (_event: Electron.IpcRendererEvent, value: unknown): void => {
+            const parsed = appWorkspaceSchema.safeParse(value)
+            if (parsed.success) listener(parsed.data)
+          }
+          ipcRenderer.on(windowIpcChannels.workspaceRequested, handler)
+          return () => ipcRenderer.removeListener(windowIpcChannels.workspaceRequested, handler)
+        },
         onMaximizedChange: (listener) => {
           const handler = (_event: Electron.IpcRendererEvent, isMaximized: unknown): void => {
             if (typeof isMaximized === 'boolean') listener(isMaximized)

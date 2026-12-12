@@ -879,7 +879,7 @@ export const ReportSummary = React.memo(function ReportSummary({
             )}
             {visibleReceiptTypes.length > 0 && (
               <>
-                <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_max(10rem,calc(22ch+1.5rem))] gap-2 border-b border-border/50 px-1 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_max(8rem,calc(16ch+1.5rem))] gap-2 border-b border-border/50 px-1 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <span>Type</span>
                   <span className="text-right">Qty</span>
                   <span className="text-right">Amount</span>
@@ -890,7 +890,7 @@ export const ReportSummary = React.memo(function ReportSummary({
                   return (
                     <div
                       key={type.id}
-                      className="grid grid-cols-[minmax(0,1fr)_2.75rem_max(10rem,calc(22ch+1.5rem))] items-center gap-2 rounded-md px-1 py-1 text-xs transition-colors hover:bg-muted/50"
+                      className="grid grid-cols-[minmax(0,1fr)_2.75rem_max(8rem,calc(16ch+1.5rem))] items-center gap-2 rounded-md px-1 py-1 text-xs transition-colors hover:bg-muted/50"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
                         <TooltipProvider>
@@ -942,13 +942,15 @@ export const ReportSummary = React.memo(function ReportSummary({
                       <AmountInput
                         label={`${type.name} amount`}
                         value={type.value}
-                        fixedDecimals={!isToday}
-                        invalid={hasQuantity && !hasAmount}
+                        className="min-w-0"
                         inputClassName={cn(
+                          'w-full min-w-0',
                           hasQuantity &&
                             !hasAmount &&
                             'border-destructive focus-visible:ring-destructive/40'
                         )}
+                        fixedDecimals={!isToday}
+                        invalid={hasQuantity && !hasAmount}
                         onChange={(amountCentavos) =>
                           save(updateReceipt(snapshot, type.id, { amountCentavos }))
                         }

@@ -13,10 +13,18 @@ export function registerDashboardIpc(service: DashboardService): void {
       throw Object.assign(new Error(payload.message), payload)
     }
   })
+  ipcMain.handle(dashboardIpcChannels.widget, (_event, input: unknown) => {
+    try {
+      return service.getWidgetOverview(dashboardGetRequestSchema.parse(input))
+    } catch (error) {
+      const payload = toIpcError(error)
+      throw Object.assign(new Error(payload.message), payload)
+    }
+  })
   ipcMain.handle(dashboardIpcChannels.pdfCharts, (_event, input: unknown) => {
     try {
-      const { businessDate, branch } = dashboardGetRequestSchema.parse(input)
-      return service.getPdfCharts({ businessDate, branch })
+      const { businessDate, branch, historyYears } = dashboardGetRequestSchema.parse(input)
+      return service.getPdfCharts({ businessDate, branch, historyYears })
     } catch (error) {
       const payload = toIpcError(error)
       throw Object.assign(new Error(payload.message), payload)

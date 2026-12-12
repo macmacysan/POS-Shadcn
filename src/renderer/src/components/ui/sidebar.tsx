@@ -267,6 +267,7 @@ function SidebarTrigger({
 
   return (
     <Button
+      snow={false}
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"

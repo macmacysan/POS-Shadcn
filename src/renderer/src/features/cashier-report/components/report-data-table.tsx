@@ -164,6 +164,7 @@ export function ReportDataTable<TData extends ReportRow>({
     enableRowSelection: (row) => row.original.source !== 'google-cache',
     onSortingChange: serverState?.onSortingChange ?? setSorting,
     onColumnFiltersChange: serverState?.onColumnFiltersChange ?? setColumnFilters,
+    onPaginationChange: serverState?.onPaginationChange,
     onGlobalFilterChange:
       serverState?.onGlobalFilterChange ??
       (onGlobalFilterValueChange

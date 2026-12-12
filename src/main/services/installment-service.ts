@@ -5,6 +5,7 @@ import type {
   InstallmentAttentionSummary,
   InstallmentBootstrapRequest,
   InstallmentCreatePaymentRequest,
+  InstallmentScheduleAppendRequest,
   InstallmentUnvoidRequest,
   InstallmentVoidRequest,
   InstallmentListRequest,
@@ -52,6 +53,9 @@ type InstallmentRepositoryLike = {
     request: InstallmentHistoryRequest
   ): Promise<InstallmentHistoryRecord[]> | InstallmentHistoryRecord[]
   createPayment(request: InstallmentCreatePaymentRequest): Promise<void> | void
+  appendSchedule(
+    request: InstallmentScheduleAppendRequest & { actorUserId: string }
+  ): Promise<void> | void
   adjustPayment(request: InstallmentAdjustPaymentRequest): Promise<void> | void
 }
 
@@ -266,6 +270,17 @@ export class InstallmentService {
       'You cannot record another branch payment.'
     )
     await this.repository.createPayment(request)
+  }
+
+  async appendSchedule(request: InstallmentScheduleAppendRequest): Promise<void> {
+    this.auth.requireOwnBranch(
+      this.repository.branchIdForContract(request.contractId),
+      'You cannot extend another branch schedule.'
+    )
+    await this.repository.appendSchedule({
+      ...request,
+      actorUserId: this.auth.requireSession().id
+    })
   }
 
   async adjustPayment(request: InstallmentAdjustPaymentRequest): Promise<void> {

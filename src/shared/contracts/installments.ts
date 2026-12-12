@@ -78,6 +78,11 @@ export const installmentPaymentWorkspaceRequestSchema = z.object({
   initialPaymentId: z.string().trim().min(1).max(100).optional()
 })
 
+export const installmentScheduleAppendRequestSchema = z.object({
+  accountId: z.string().trim().min(1).max(100),
+  contractId: z.string().trim().min(1).max(100)
+})
+
 export const installmentCreatePaymentRequestSchema = z.object({
   accountId: z.string().trim().min(1).max(100),
   contractId: z.string().trim().min(1).max(100),
@@ -142,6 +147,9 @@ export type InstallmentUnvoidRequest = z.infer<typeof installmentUnvoidRequestSc
 export type InstallmentVoidPaymentsRequest = z.infer<typeof installmentVoidPaymentsRequestSchema>
 export type InstallmentPaymentWorkspaceRequest = z.infer<
   typeof installmentPaymentWorkspaceRequestSchema
+>
+export type InstallmentScheduleAppendRequest = z.infer<
+  typeof installmentScheduleAppendRequestSchema
 >
 export type InstallmentCreatePaymentRequest = z.infer<typeof installmentCreatePaymentRequestSchema>
 export type InstallmentAdjustPaymentRequest = z.infer<typeof installmentAdjustPaymentRequestSchema>
@@ -262,6 +270,7 @@ export type InHouseScheduleRecord = {
   penaltyCentavos: number
   status: 'DUE' | 'PARTIALLY_PAID' | 'PAID' | 'WAIVED' | 'PENDING'
   isService: boolean
+  isRestructured: boolean
   isAdjusted: boolean
 }
 
@@ -334,7 +343,8 @@ export const installmentIpcChannels = {
   paymentWorkspace: 'installments:payment-workspace',
   history: 'installments:history',
   createPayment: 'installments:create-payment',
-  adjustPayment: 'installments:adjust-payment'
+  adjustPayment: 'installments:adjust-payment',
+  appendSchedule: 'installments:append-schedule'
 } as const
 
 export type InstallmentsApi = {
@@ -357,5 +367,6 @@ export type InstallmentsApi = {
     listHistory(request: InstallmentHistoryRequest): Promise<InstallmentHistoryRecord[]>
     createPayment(request: InstallmentCreatePaymentRequest): Promise<void>
     adjustPayment(request: InstallmentAdjustPaymentRequest): Promise<void>
+    appendSchedule(request: InstallmentScheduleAppendRequest): Promise<void>
   }
 }

@@ -10,6 +10,7 @@ import type {
   InstallmentAccountStatus,
   InstallmentBootstrapRequest,
   InstallmentCreatePaymentRequest,
+  InstallmentScheduleAppendRequest,
   InstallmentListRequest,
   InstallmentPaymentWorkspace,
   InstallmentPaymentWorkspaceRequest,
@@ -1590,6 +1591,7 @@ export class InstallmentRepository {
         penaltyCentavos: schedule.penaltyCentavos,
         status: schedule.status,
         isService: schedule.isService,
+        isRestructured: schedule.isRestructured,
         isAdjusted: schedule.isAdjusted
       })),
       payments: payments.map((payment) => ({
@@ -1873,6 +1875,106 @@ export class InstallmentRepository {
         )
     })
     postPayment()
+  }
+
+  appendSchedule(request: InstallmentScheduleAppendRequest & { actorUserId: string }): void {
+    const now = new Date().toISOString()
+    this.db.transaction(() => {
+      const contract = this.db
+        .prepare(
+          `SELECT c.id, c.status, c.total_payable_centavos, c.installment_amount_centavos,
+                  c.schedule_frequency, c.payment_frequency, c.terms, c.end_date,
+                  a.status AS account_status
+             FROM installment_contracts c
+             JOIN accounts a ON a.id = c.account_id
+            WHERE c.id = ? AND c.account_id = ?`
+        )
+        .get(request.contractId, request.accountId) as
+        | {
+            id: string
+            status: string
+            total_payable_centavos: number
+            installment_amount_centavos: number
+            schedule_frequency?: string
+            payment_frequency: string
+            terms: string
+            end_date?: string
+            account_status: InstallmentAccountStatus
+          }
+        | undefined
+      if (!contract) throw new AppError('NOT_FOUND', 'Installment contract was not found.')
+      if (contract.status !== 'ACTIVE' || contract.account_status !== 'ACTIVE')
+        throw new AppError('CONFLICT', 'Only active accounts can have schedule rows added.')
+
+      const schedules = this.db
+        .prepare(
+          `SELECT s.id, s.installment_number, s.due_date, s.due_amount_centavos,
+                  COALESCE(SUM(CASE WHEN p.status = 'POSTED' THEN pa.allocated_amount_centavos ELSE 0 END), 0)
+                    AS paid_amount_centavos
+             FROM in_house_schedules s
+             LEFT JOIN installment_payment_allocations pa ON pa.schedule_id = s.id
+             LEFT JOIN in_house_payments p ON p.id = pa.payment_id
+            WHERE s.contract_id = ? AND s.is_service = 0 AND s.is_restructured = 0
+            GROUP BY s.id
+            ORDER BY s.installment_number`
+        )
+        .all(contract.id) as Array<{
+        installment_number: number
+        due_date: string
+        due_amount_centavos: number
+        paid_amount_centavos: number
+      }>
+      if (
+        !schedules.length ||
+        schedules.some((schedule) => schedule.paid_amount_centavos < schedule.due_amount_centavos)
+      )
+        throw new AppError('CONFLICT', 'All existing schedule rows must be fully paid first.')
+
+      const frequency = contract.schedule_frequency || contract.payment_frequency
+      if (!['Daily', 'Weekly', 'Semi', 'Monthly'].includes(frequency))
+        throw new AppError('VALIDATION_ERROR', 'The contract payment frequency is invalid.')
+      const last = this.db
+        .prepare(
+          `SELECT installment_number, due_date
+             FROM in_house_schedules
+            WHERE contract_id = ?
+            ORDER BY installment_number DESC
+            LIMIT 1`
+        )
+        .get(contract.id) as { installment_number: number; due_date: string }
+      const nextDueDate = calculateEndDate(last.due_date, frequency as InstallmentFrequency, 2)
+      const amount = contract.installment_amount_centavos
+      if (
+        !nextDueDate ||
+        !Number.isSafeInteger(amount) ||
+        amount <= 0 ||
+        !Number.isSafeInteger(contract.total_payable_centavos + amount)
+      )
+        throw new AppError('VALIDATION_ERROR', 'The next payment schedule could not be calculated.')
+
+      const nextNumber = last.installment_number + 1
+      this.db
+        .prepare(
+          `INSERT INTO in_house_schedules
+            (id, contract_id, installment_number, due_date, due_amount_centavos, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(randomUUID(), contract.id, nextNumber, nextDueDate, amount, now, now)
+      this.db
+        .prepare(
+          `UPDATE installment_contracts
+              SET total_payable_centavos = total_payable_centavos + ?, terms = ?, end_date = ?, updated_at = ?
+            WHERE id = ?`
+        )
+        .run(amount, String(nextNumber), nextDueDate, now, contract.id)
+      this.db
+        .prepare(
+          `INSERT INTO installment_activity_history
+            (id, contract_id, actor_user_id, action, activity, amount_centavos, created_at)
+           VALUES (?, ?, ?, 'SCHEDULE_EXTENDED', 'Payment schedule row added', ?, ?)`
+        )
+        .run(randomUUID(), contract.id, request.actorUserId, amount, now)
+    })()
   }
 
   applyRelayedPayment(event: {

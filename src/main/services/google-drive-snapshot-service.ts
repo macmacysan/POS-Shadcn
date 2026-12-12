@@ -18,6 +18,7 @@ import { BackupService } from './backup-service'
 import { GoogleSheetsClient } from './google-sheets-client'
 
 const branches = ['Goa', 'Tinambac', 'Tigaon', 'Lagonoy'] as const
+const uploadDebounceMs = 5 * 60_000
 const fileName = (branch: GoogleSyncBranch): string =>
   `cashiers-report-${branch.toLowerCase()}.db.gz.enc`
 
@@ -26,6 +27,7 @@ export class GoogleDriveSnapshotService {
   private refreshing: Promise<import('../../shared/contracts').BranchSnapshotStatus[]> | undefined
   private downloads = new Map<GoogleSyncBranch, Promise<GoogleSyncResponse>>()
   private uploading: Promise<void> | undefined
+  private uploadTimer: NodeJS.Timeout | undefined
 
   constructor(
     private readonly database: AppDatabase,
@@ -43,6 +45,10 @@ export class GoogleDriveSnapshotService {
 
   async uploadActiveBranch(): Promise<void> {
     const user = this.auth.requireCashierWorkspace()
+    if (this.uploadTimer) {
+      clearTimeout(this.uploadTimer)
+      this.uploadTimer = undefined
+    }
     if (this.uploading) return this.uploading
     this.uploading = this.upload(user.branch as GoogleSyncBranch).finally(() => {
       this.uploading = undefined
@@ -50,9 +56,18 @@ export class GoogleDriveSnapshotService {
     return this.uploading
   }
 
-  /** Background writes must never surface as unhandled promise rejections. */
+  /** Batch infrequent report changes into one background upload after five quiet minutes. */
   queueActiveBranchUpload(): void {
-    void this.uploadActiveBranch().catch(() => undefined)
+    if (this.uploadTimer) clearTimeout(this.uploadTimer)
+    this.uploadTimer = setTimeout(() => {
+      this.uploadTimer = undefined
+      void (async () => {
+        // If an upload is already running, finish it before snapshotting the latest changes.
+        await this.uploading?.catch(() => undefined)
+        await this.uploadActiveBranch()
+      })().catch(() => undefined)
+    }, uploadDebounceMs)
+    this.uploadTimer.unref()
   }
 
   async syncBranch(branch: GoogleSyncBranch): Promise<GoogleSyncResponse> {
