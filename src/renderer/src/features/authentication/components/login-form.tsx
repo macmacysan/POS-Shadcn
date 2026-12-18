@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { CloudDownload, Eye, EyeOff } from 'lucide-react'
+import { CloudDownload, Eye, EyeOff, ReceiptText } from 'lucide-react'
 import type { AuthenticatedUser, FinanceBranch, GoogleSyncProgress } from '@/../../shared/contracts'
 import packageJson from '../../../../../../package.json'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
-import { Separator } from '@/components/ui/separator'
 import {
   InputGroup,
   InputGroupAddon,
@@ -131,92 +129,98 @@ export function LoginForm({
   return (
     <div
       className={cn(
-        'relative w-full max-w-md animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none overflow-hidden rounded-2xl border bg-card shadow-sm',
+        'relative max-h-full w-full max-w-3xl animate-in fade-in duration-200 motion-reduce:animate-none overflow-y-auto rounded-2xl border bg-card text-card-foreground',
         className
       )}
       {...props}
     >
-      <div className="flex min-h-[28rem] items-center justify-center p-6 sm:p-8">
-        {isSubmitting ? (
-          <WorkspaceLoading progress={Object.values(syncProgress)} />
-        ) : (
-          <section className="flex w-full flex-col gap-6 animate-in fade-in duration-200 motion-reduce:animate-none">
-            <p className="py-1 font-heading text-base font-medium">Cashiers Report</p>
-
-            <header className="flex flex-col gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="font-heading text-lg font-medium">Welcome back</h2>
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Sign in to continue to your reports.
-                </p>
-              </div>
-              <Badge
-                variant="blue"
-                className="h-9 w-full justify-start px-3 text-sm"
-                aria-label="Cashier branch"
-              >
+      <div className="grid md:min-h-[28rem] md:grid-cols-2">
+        <header className="flex min-w-0 flex-col justify-between gap-6 border-b bg-workspace-subtle p-6 text-foreground md:border-r md:border-b-0">
+          <div className="flex items-center gap-3">
+            <ReceiptText className="size-6 shrink-0 text-primary" aria-hidden="true" />
+            <h1 className="font-heading text-lg font-semibold">Cashiers Report</h1>
+          </div>
+          <div className="flex flex-col gap-6">
+            <dl className="flex flex-col gap-1">
+              <dt className="text-xs text-muted-foreground">Cashier branch</dt>
+              <dd className="font-heading text-base font-medium">
                 {cashierLoginBranch ?? 'Loading…'}
-              </Badge>
-            </header>
-
-            <form
-              className="flex flex-col gap-5"
-              onSubmit={(event) => void submit(event)}
-              noValidate
-            >
-              <FieldGroup>
-                <Field data-invalid={Boolean(error)}>
-                  <FieldLabel htmlFor="username">Username</FieldLabel>
-                  <Input
-                    id="username"
-                    className="normal-case"
-                    autoComplete="username"
-                    aria-invalid={Boolean(error)}
-                    placeholder="Enter username"
-                    value={values.username}
-                    onChange={(event) => update('username', event.target.value)}
-                  />
-                </Field>
-                <Field data-invalid={Boolean(error)}>
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
-                  <InputGroup>
-                    <InputGroupInput
-                      id="password"
-                      className="normal-case"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      aria-invalid={Boolean(error)}
-                      placeholder="Enter password"
-                      value={values.password}
-                      onChange={(event) => update('password', event.target.value)}
-                    />
-                    <InputGroupAddon align="inline-end">
-                      <InputGroupButton
-                        type="button"
-                        size="icon-xs"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        onClick={() => setShowPassword((current) => !current)}
-                      >
-                        {showPassword ? <EyeOff /> : <Eye />}
-                      </InputGroupButton>
-                    </InputGroupAddon>
-                  </InputGroup>
-                  {error ? <FieldError>{error}</FieldError> : null}
-                </Field>
-              </FieldGroup>
-              <Button type="submit" className="w-full">
-                Sign in
-              </Button>
-            </form>
-            <Separator />
-            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              </dd>
+            </dl>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs text-muted-foreground">
               <p>Your reports stay local to this device.</p>
               <span aria-label={`App version ${packageJson.version}`}>v{packageJson.version}</span>
             </div>
-          </section>
-        )}
+          </div>
+        </header>
+        <div className="flex min-w-0 items-center justify-center p-6">
+          {isSubmitting ? (
+            <WorkspaceLoading progress={Object.values(syncProgress)} />
+          ) : (
+            <section className="flex w-full flex-col gap-6 animate-in fade-in duration-200 motion-reduce:animate-none">
+              <header>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-heading text-lg font-semibold">Welcome back</h2>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Sign in to continue to your reports.
+                  </p>
+                </div>
+              </header>
+
+              <form
+                className="flex flex-col gap-6"
+                onSubmit={(event) => void submit(event)}
+                noValidate
+              >
+                <FieldGroup>
+                  <Field data-invalid={Boolean(error)}>
+                    <FieldLabel htmlFor="username">Username</FieldLabel>
+                    <Input
+                      id="username"
+                      className="normal-case"
+                      autoComplete="username"
+                      aria-invalid={Boolean(error)}
+                      placeholder="Enter username"
+                      value={values.username}
+                      onChange={(event) => update('username', event.target.value)}
+                    />
+                  </Field>
+                  <Field data-invalid={Boolean(error)}>
+                    <FieldLabel htmlFor="password">Password</FieldLabel>
+                    <InputGroup>
+                      <InputGroupInput
+                        id="password"
+                        className="normal-case"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        aria-invalid={Boolean(error)}
+                        placeholder="Enter password"
+                        value={values.password}
+                        onChange={(event) => update('password', event.target.value)}
+                      />
+                      <InputGroupAddon align="inline-end">
+                        <InputGroupButton
+                          type="button"
+                          size="icon-xs"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          onClick={() => setShowPassword((current) => !current)}
+                        >
+                          {showPassword ? <EyeOff /> : <Eye />}
+                        </InputGroupButton>
+                      </InputGroupAddon>
+                    </InputGroup>
+                    {error ? <FieldError>{error}</FieldError> : null}
+                  </Field>
+                </FieldGroup>
+                <Button type="submit" className="w-full">
+                  Sign in
+                </Button>
+              </form>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   )

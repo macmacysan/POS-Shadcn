@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/dialog'
 import { ChristmasReindeer } from '@/components/layout/christmas-reindeer'
 import { AdminBranchRefresh } from '@/components/layout/admin-branch-refresh'
-import { Copy, Minus, Square, X } from 'lucide-react'
+import { Copy, Minus, Snowflake, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { LoginForm } from '@/features/authentication'
@@ -43,7 +43,7 @@ import { PESO_SIGN_HIDDEN_STORAGE_KEY, setPesoSignHidden } from '@/lib/currency'
 import { loadThemeFonts } from '@/lib/load-theme-fonts'
 
 const REINDEER_DATE_KEY = 'cashiers-report-reindeer-last-roll'
-const REINDEER_DAILY_CHANCE = 0.01
+const REINDEER_DAILY_CHANCE = 0.1
 const THEME_STORAGE_KEY = 'cashiers-report-theme'
 const BRANCH_DOWNLOAD_NOTIFICATION_ID = 'branch-download-failures'
 
@@ -986,6 +986,24 @@ function MainApp(): React.JSX.Element {
             </ActiveReportProvider>
           ) : (
             <main className="relative flex h-full w-full items-center justify-center bg-background px-6 py-8">
+              <div
+                className="login-snowfall pointer-events-none absolute inset-0 overflow-hidden"
+                aria-hidden="true"
+              >
+                {Array.from({ length: 18 }, (_, index) => (
+                  <Snowflake
+                    key={index}
+                    className="login-snowflake absolute -top-6"
+                    style={{
+                      left: `${(index * 37) % 100}%`,
+                      width: `${0.5 + (index % 3) * 0.25}rem`,
+                      height: `${0.5 + (index % 3) * 0.25}rem`,
+                      animationDelay: `${-index * 1.7}s`,
+                      animationDuration: `${12 + (index % 5) * 2}s`
+                    }}
+                  />
+                ))}
+              </div>
               <LoginForm
                 onSuccess={(user, failures) => {
                   setSelectedBranch(user.role === 'ADMIN' ? 'All Branch' : user.branch)

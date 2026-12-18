@@ -515,6 +515,21 @@ th [data-button-snow],
   display: none;
 }
 
+.login-snowfall {
+  display: none;
+  color: var(--seasonal-snow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-december-season] .login-snowfall {
+    display: block;
+  }
+
+  [data-december-season] .login-snowflake {
+    animation: cash-report-snowfall linear infinite both;
+  }
+}
+
 [data-december-season] .cash-report-snowflake {
   display: block;
   animation: cash-report-snowfall 2.4s linear both;

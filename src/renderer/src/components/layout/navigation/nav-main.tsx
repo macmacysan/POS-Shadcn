@@ -1,7 +1,6 @@
 import * as React from 'react'
 
 import {
-  CaretDownIcon,
   CalendarIcon,
   CheckCircleIcon,
   ClipboardTextIcon,
@@ -17,6 +16,7 @@ import { Badge as ReuiBadge } from '@/components/ui/reui/badge'
 import {
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -24,7 +24,6 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem
 } from '@/components/ui/sidebar'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 
 type NavChildItem = {
   title: string
@@ -139,7 +138,6 @@ function NavChildList({
                 />
               }
             >
-              {item.icon}
               <span className="min-w-0 flex-1 truncate">{item.title}</span>
               {item.badge !== undefined && item.badge > 0 && (
                 <ReuiBadge
@@ -162,7 +160,7 @@ function NavItemLink({ item }: { item: NavLinkItem }): React.JSX.Element {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        className="h-8 rounded-md px-2.5 text-sm font-medium"
+        className="min-h-8 rounded-md px-2 text-sm"
         isActive={item.isActive}
         tooltip={item.title}
         render={
@@ -187,31 +185,18 @@ function NavGroup({
   item: NavGroupItem
   activeView: string
 }): React.JSX.Element {
-  const activeChild = item.children.find((child) => child.isActive)
-
   return (
-    <Collapsible defaultOpen className="group/collapsible">
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          className="h-8 rounded-md px-2.5 text-sm font-medium"
-          isActive={item.isActive}
-          render={<CollapsibleTrigger />}
-          tooltip={item.isActive ? (activeChild?.title ?? item.title) : item.title}
-        >
-          {item.icon}
-          <span>{item.title}</span>
-          <CaretDownIcon className="ml-auto transition-transform group-data-panel-open/collapsible:rotate-180" />
-        </SidebarMenuButton>
-        <CollapsibleContent>
-          <SidebarMenuSub className="mt-1 py-0.5">
-            <NavChildList items={item.children} activeView={activeView} />
-          </SidebarMenuSub>
-        </CollapsibleContent>
-      </SidebarMenuItem>
-    </Collapsible>
+    <SidebarMenuItem>
+      <div className="flex min-h-8 items-center gap-2 px-2 text-sm font-medium text-sidebar-foreground [&>svg]:size-4 [&>svg]:shrink-0">
+        {item.icon}
+        <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+      </div>
+      <SidebarMenuSub className="ml-4 mr-0 border-sidebar-border pl-2 pr-0">
+        <NavChildList items={item.children} activeView={activeView} />
+      </SidebarMenuSub>
+    </SidebarMenuItem>
   )
 }
-
 export function NavMain({
   activeView,
   onDashboard,
@@ -293,19 +278,40 @@ export function NavMain({
       }
     }) as NavItem[]
 
+  const sections = [
+    {
+      title: 'Workspace',
+      items: items.filter((item) => !isNavGroup(item) && item.title !== 'Calendar')
+    },
+    { title: 'Accounts', items: items.filter(isNavGroup) },
+    { title: 'Schedule', items: items.filter((item) => item.title === 'Calendar') }
+  ]
+
   return (
-    <SidebarGroup>
-      <SidebarGroupContent>
-        <SidebarMenu className="gap-1">
-          {items.map((item) =>
-            isNavGroup(item) ? (
-              <NavGroup key={item.title} item={item} activeView={activeView} />
-            ) : (
-              <NavItemLink key={item.title} item={item} />
-            )
-          )}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
+    <nav
+      aria-label="Main navigation"
+      className="flex flex-col gap-3 group-data-[collapsible=icon]:gap-1"
+    >
+      {sections
+        .filter((section) => section.items.length > 0)
+        .map((section) => (
+          <SidebarGroup key={section.title} className="py-0">
+            <SidebarGroupLabel className="font-medium text-sidebar-foreground/75">
+              {section.title}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0">
+                {section.items.map((item) =>
+                  isNavGroup(item) ? (
+                    <NavGroup key={item.title} item={item} activeView={activeView} />
+                  ) : (
+                    <NavItemLink key={item.title} item={item} />
+                  )
+                )}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+    </nav>
   )
 }

@@ -87,6 +87,24 @@ let quitting = false
 let adminSignedIn = false
 let adminDashboardSyncTimer: NodeJS.Timeout | undefined
 let widgetBoundsSaveTimer: NodeJS.Timeout | undefined
+let showAfterStartup = false
+
+const previousUserDataPath = app.getPath('userData')
+const stableUserDataPath = join(app.getPath('appData'), 'cashiers-report')
+app.setPath('userData', stableUserDataPath)
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
+if (!hasSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      showAfterStartup = true
+      return
+    }
+    showMainWindow()
+  })
+}
 
 type WidgetBounds = { x: number; y: number; width: number; height: number }
 
@@ -190,6 +208,7 @@ function createDashboardWidget(): void {
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) mainWindow = createWindow()
+  if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.maximize()
   mainWindow.show()
   mainWindow.focus()
@@ -339,8 +358,10 @@ function createWindow(showOnReady = true): BrowserWindow {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(async () => {
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
+  if (!hasSingleInstanceLock) return
+
+  // Match the installed shortcut's appId in electron-builder.yml.
+  electronApp.setAppUserModelId('com.electron.app')
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
@@ -350,10 +371,7 @@ app.whenReady().then(async () => {
   })
 
   try {
-    const previousUserDataPath = app.getPath('userData')
-    const stableUserDataPath = join(app.getPath('appData'), 'cashiers-report')
     mkdirSync(stableUserDataPath, { recursive: true })
-    app.setPath('userData', stableUserDataPath)
 
     const databasePath = join(stableUserDataPath, 'cashiers-report.db')
     const initialRecoveryPath = join(stableUserDataPath, 'initial-recovery.json')
@@ -575,7 +593,7 @@ app.whenReady().then(async () => {
         closeAdminSession()
       }
     }
-    mainWindow = createWindow(!dashboardOnly)
+    mainWindow = createWindow(!dashboardOnly || showAfterStartup)
     createBackgroundTray()
     registerUpdaterIpc()
     mainWindow.webContents.once('did-finish-load', () => {
