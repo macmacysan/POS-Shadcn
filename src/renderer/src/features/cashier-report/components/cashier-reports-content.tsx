@@ -1756,6 +1756,11 @@ export function CashierReportsContent({
         })
       })
   }, [dateFrom, dateTo, historyRefreshKey])
+  React.useEffect(() => {
+    const refresh = (): void => setHistoryRefreshKey((key) => key + 1)
+    window.addEventListener('installments:changed', refresh)
+    return () => window.removeEventListener('installments:changed', refresh)
+  }, [])
   const changeBusinessDate = React.useCallback(
     async (date: Date): Promise<void> => {
       const businessDate = format(date, 'yyyy-MM-dd')
@@ -1875,6 +1880,7 @@ export function CashierReportsContent({
     [isEntryFormVisible, setEntryFormOpen]
   )
   const summaryRefreshKey = [
+    historyRefreshKey,
     expenseQuery.expenseTotals.companyExpensesCentavos,
     expenseQuery.expenseTotals.drawingsCentavos,
     expenseQuery.expenseTotals.purchasesCentavos,
@@ -1915,6 +1921,9 @@ export function CashierReportsContent({
 
   React.useEffect(() => {
     void refreshEntries()
+    const refresh = (): void => { void refreshEntries() }
+    window.addEventListener('installments:changed', refresh)
+    return () => window.removeEventListener('installments:changed', refresh)
   }, [refreshEntries])
 
   const openEntryView = React.useCallback(

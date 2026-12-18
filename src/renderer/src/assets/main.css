@@ -636,3 +636,141 @@ th [data-button-snow],
 [data-december-season] [role="columnheader"] [data-button-snow] {
   display: none;
 }
+.christmas-reindeer-preview {
+  display: none;
+}
+
+/* Releasing the last modal restarts the preview after its exit animation. */
+[data-december-season] body:not(:has(:is([role='dialog'], [role='alertdialog']):not([hidden]), dialog[open])) .christmas-reindeer-preview {
+  display: block;
+}
+
+[data-december-season] .christmas-reindeer {
+  animation:
+    reindeer-cross 4s linear 1.25s forwards,
+    reindeer-flight 4s ease-in-out 1.25s forwards;
+}
+
+.christmas-reindeer-snow {
+  animation:
+    reindeer-cross 4s linear both,
+    reindeer-flight 4s ease-in-out both,
+    reindeer-snow-fade 4s linear both;
+}
+
+@keyframes reindeer-snow-fade {
+  0%, 100% { opacity: 0; }
+  5%, 88% { opacity: 1; }
+}
+
+.christmas-reindeer-sprite {
+  width: 2.0625rem; /* 110% of the original 1.875rem sprite */
+  height: auto;
+  overflow: visible;
+  animation: reindeer-pitch 4s ease-in-out 1.25s forwards;
+}
+
+.reindeer-body {
+  transform-origin: 30px 32px;
+  animation: reindeer-bound 360ms ease-in-out 1.25s 11;
+}
+
+.reindeer-head {
+  transform-origin: 45px 21px;
+  animation: reindeer-nod 360ms ease-in-out 1.25s 11;
+}
+
+.reindeer-leg { animation: reindeer-stride 360ms ease-in-out 11; }
+.reindeer-hoof { animation: reindeer-fold 360ms ease-in-out 11; }
+
+@keyframes reindeer-bound {
+  45% { transform: translateY(-4px) rotate(-4deg); }
+  80% { transform: rotate(3deg); }
+}
+
+@keyframes reindeer-nod {
+  50% { transform: rotate(8deg); }
+}
+
+@keyframes reindeer-stride {
+  25% { transform: rotate(-65deg); }
+  75% { transform: rotate(62deg); }
+}
+
+@keyframes reindeer-fold {
+  35% { transform: rotate(66deg); }
+  80% { transform: rotate(-10deg); }
+}
+
+/* Independent axes keep forward speed steady through the crests and dives. */
+@keyframes reindeer-cross {
+  99.99% { visibility: visible; }
+  to { transform: translateX(100vw); visibility: hidden; }
+}
+
+@keyframes reindeer-flight {
+  0% { translate: 0 0; }
+  30% { translate: 0 -34vh; }
+  53% { translate: 0 -12vh; }
+  77% { translate: 0 -43vh; }
+  100% { translate: 0 -25vh; }
+}
+
+@keyframes reindeer-pitch {
+  0%, 30%, 53%, 77%, 100% { rotate: 0deg; }
+  13%, 66% { rotate: -24deg; }
+  42%, 89% { rotate: 18deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-december-season] .christmas-reindeer {
+    animation: christmas-reindeer-rest 4s forwards;
+  }
+
+  .christmas-reindeer-snow { display: none; }
+
+  .christmas-reindeer-sprite,
+  .christmas-reindeer-sprite * { animation: none; }
+}
+
+@keyframes christmas-reindeer-rest {
+  0%, 95% { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+
+.christmas-gift-lid {
+  transform: translate(-0.5rem, -1rem) rotate(-14deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-gift-lid {
+    animation: christmas-gift-open 850ms ease-out both;
+  }
+
+  .christmas-gift-snowflake {
+    animation: christmas-gift-snowfall linear infinite both;
+  }
+
+  .christmas-gift-greeting {
+    animation: christmas-gift-reveal 350ms ease-out 500ms both;
+  }
+}
+
+@keyframes christmas-gift-open {
+  0%, 25% { transform: none; }
+  12%, 36% { transform: rotate(4deg); }
+  65% { transform: translate(-0.6rem, -1.4rem) rotate(-18deg); }
+}
+
+@keyframes christmas-gift-reveal {
+  from { opacity: 0; transform: translateY(0.4rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes christmas-gift-snowfall {
+  0% { top: -1em; opacity: 0; transform: translateX(0) rotate(0deg); }
+  15% { opacity: 0.65; }
+  55% { transform: translateX(0.65rem) rotate(60deg); }
+  85% { opacity: 0.45; }
+  100% { top: 100%; opacity: 0; transform: translateX(-0.25rem) rotate(110deg); }
+}

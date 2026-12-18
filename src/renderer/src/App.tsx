@@ -1,3 +1,11 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger
+} from '@/components/ui/dialog'
+import { ChristmasReindeer } from '@/components/layout/christmas-reindeer'
 import { AdminBranchRefresh } from '@/components/layout/admin-branch-refresh'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -34,6 +42,8 @@ import type {
 import { PESO_SIGN_HIDDEN_STORAGE_KEY, setPesoSignHidden } from '@/lib/currency'
 import { loadThemeFonts } from '@/lib/load-theme-fonts'
 
+const REINDEER_DATE_KEY = 'cashiers-report-reindeer-last-roll'
+const REINDEER_DAILY_CHANCE = 0.01
 const THEME_STORAGE_KEY = 'cashiers-report-theme'
 const BRANCH_DOWNLOAD_NOTIFICATION_ID = 'branch-download-failures'
 
@@ -691,6 +701,7 @@ function Workspace({
 function MainApp(): React.JSX.Element {
   const [restoringSession, setRestoringSession] = useState(true)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [showReindeer, setShowReindeer] = useState(false)
   const [logoutError, setLogoutError] = useState<string>()
   const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser>()
   const [isDark, setIsDark] = useState(() => {
@@ -731,12 +742,32 @@ function MainApp(): React.JSX.Element {
     const updateSeason = (): void => {
       const now = new Date()
       documentElement.toggleAttribute('data-december-season', now.getMonth() === 11)
-      const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-      timeout = window.setTimeout(updateSeason, Math.max(1000, nextMonth.getTime() - now.getTime()))
+      window.clearTimeout(timeout)
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      timeout = window.setTimeout(updateSeason, midnight.getTime() - now.getTime())
+      if (restoringSession || !isLoggedIn || now.getMonth() !== 11) {
+        setShowReindeer(false)
+        return
+      }
+      if (document.hidden || !document.hasFocus()) return
+      const today = now.toDateString()
+      try {
+        if (localStorage.getItem(REINDEER_DATE_KEY) === today) return
+        localStorage.setItem(REINDEER_DATE_KEY, today)
+      } catch {
+        return
+      }
+      setShowReindeer(Math.random() < REINDEER_DAILY_CHANCE)
     }
     updateSeason()
-    return () => window.clearTimeout(timeout)
-  }, [])
+    window.addEventListener('focus', updateSeason)
+    document.addEventListener('visibilitychange', updateSeason)
+    return () => {
+      window.clearTimeout(timeout)
+      window.removeEventListener('focus', updateSeason)
+      document.removeEventListener('visibilitychange', updateSeason)
+    }
+  }, [restoringSession, isLoggedIn])
 
   useEffect(
     () =>
@@ -804,6 +835,79 @@ function MainApp(): React.JSX.Element {
     <NotificationProvider>
       <div className="app-window-surface relative flex h-full min-h-0 w-full flex-col bg-background text-foreground">
         <ChristmasTextCursor />
+        {showReindeer && isLoggedIn && (
+          <Dialog
+            onOpenChange={(open) => {
+              if (!open) setShowReindeer(false)
+            }}
+          >
+            <div className="christmas-reindeer-preview pointer-events-none fixed inset-0 z-40 overflow-hidden">
+              {[60, 120, 180, 240, 300, 360].map((lag, index) => (
+                <span
+                  aria-hidden="true"
+                  key={lag}
+                  className="christmas-reindeer-snow absolute bottom-5 left-5 text-muted-foreground"
+                  style={{
+                    animationDelay: `calc(1.25s + ${lag}ms)`,
+                    fontSize: `${0.75 - index * 0.065}rem`,
+                    filter: `opacity(${0.85 - index * 0.11})`
+                  }}
+                >
+                  {index % 2 === 0 ? '\u2744' : '\u00b7'}
+                </span>
+              ))}
+              <DialogTrigger
+                onAnimationEnd={(event) => {
+                  if (
+                    event.target === event.currentTarget &&
+                    ['reindeer-cross', 'christmas-reindeer-rest'].includes(event.animationName)
+                  )
+                    setShowReindeer(false)
+                }}
+                aria-label="Catch the reindeer"
+                className="christmas-reindeer pointer-events-auto absolute bottom-3 left-3 flex w-fit cursor-pointer flex-col items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span className="rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground">
+                  catch me
+                </span>
+                <ChristmasReindeer />
+              </DialogTrigger>
+            </div>
+            <DialogContent className="items-center justify-items-center gap-6 pt-12 pb-8 sm:max-w-xs">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] text-muted-foreground motion-reduce:hidden"
+              >
+                {[8, 67, 34, 88, 19, 55, 77, 42].map((left, index) => (
+                  <span
+                    key={left}
+                    className="christmas-gift-snowflake absolute text-xs"
+                    style={{
+                      left: `${left}%`,
+                      animationDelay: `${250 + index * 160}ms`,
+                      animationDuration: `${2.4 + (index % 3) * 0.4}s`
+                    }}
+                  >
+                    {'\u2744'}
+                  </span>
+                ))}
+              </div>
+              <div aria-hidden="true" className="relative mt-4 h-14 w-16">
+                <div className="absolute inset-x-1 bottom-0 h-10 overflow-hidden rounded-b-md bg-primary">
+                  <span className="mx-auto block h-full w-2 bg-primary-foreground" />
+                </div>
+                <div className="christmas-gift-lid absolute inset-x-0 top-2 h-3 rounded-sm bg-primary ring-1 ring-background">
+                  <span className="mx-auto block h-full w-2 bg-primary-foreground" />
+                  <span className="absolute bottom-full right-1/2 h-3 w-5 rotate-12 rounded-full border-2 border-primary" />
+                  <span className="absolute bottom-full left-1/2 h-3 w-5 -rotate-12 rounded-full border-2 border-primary" />
+                </div>
+              </div>
+              <DialogHeader>
+                <DialogTitle className="christmas-gift-greeting">Merry Christmas!</DialogTitle>
+              </DialogHeader>
+            </DialogContent>
+          </Dialog>
+        )}
         {logoutError && (
           <p
             role="alert"

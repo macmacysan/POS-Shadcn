@@ -307,7 +307,7 @@ function ClientPortfolioModal({
     return () => {
       cancelled = true
     }
-  }, [selected.account.id])
+  }, [selected.account.id, rows])
   const contracts = rows.filter((row) => row.account.id === selected.account.id)
   const selectedContract =
     contracts.find((row) => row.contractId === selectedContractId) ?? selected
@@ -1032,11 +1032,6 @@ export function AccountRecordsWorkspace({
     view === 'records' || view === 'blacklisted'
   )
   const { rows: clientRows, reload: reloadClientRows } = useInstallmentData('records')
-  React.useEffect(() => {
-    const handleInstallmentsChanged = (): void => reload()
-    window.addEventListener('installments:changed', handleInstallmentsChanged)
-    return () => window.removeEventListener('installments:changed', handleInstallmentsChanged)
-  }, [reload])
   const [search, setSearch] = React.useState(initialSearch)
   const [filters, setFilters] = React.useState<Array<{ field: string; value: string }>>([])
   const [activeStatusFilter, setActiveStatusFilter] = React.useState<ActiveStatusFilter>(

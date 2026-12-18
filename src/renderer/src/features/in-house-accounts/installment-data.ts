@@ -48,6 +48,12 @@ export function useInstallmentData(
   const [error, setError] = React.useState<string>()
   const [reloadKey, setReloadKey] = React.useState(0)
 
+  const reload = React.useCallback(() => setReloadKey((value) => value + 1), [])
+  React.useEffect(() => {
+    window.addEventListener('installments:changed', reload)
+    return () => window.removeEventListener('installments:changed', reload)
+  }, [reload])
+
   React.useEffect(() => {
     let cancelled = false
     const load = async (): Promise<void> => {
@@ -64,7 +70,7 @@ export function useInstallmentData(
         ])
         if (!cancelled) {
           const records = includeGoogleRecords || view === 'active' || view === 'closed' || view === 'blacklisted'
-            ? [...new Map([...result.rows, ...googleRecords.rows].map((row) => [row.contractId, row])).values()]
+            ? [...new Map([...googleRecords.rows, ...result.rows].map((row) => [row.contractId, row])).values()]
             : result.rows
           const visibleRecords = records.filter((record) => {
             if (view === 'active') return record.accountStatus === 'ACTIVE' && record.contractStatus === 'ACTIVE'
@@ -90,6 +96,6 @@ export function useInstallmentData(
     rows,
     isLoading,
     error,
-    reload: () => setReloadKey((value) => value + 1)
+    reload
   }
 }
