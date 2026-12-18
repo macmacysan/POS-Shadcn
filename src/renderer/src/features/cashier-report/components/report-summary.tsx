@@ -180,7 +180,7 @@ function SummaryRow({
         >
           {row}
         </TooltipTrigger>
-        <TooltipContent side="right" className="max-w-72">
+        <TooltipContent side="right" className="dark max-w-72">
           {hoverDetails}
         </TooltipContent>
       </Tooltip>
@@ -484,14 +484,14 @@ export const ReportSummary = React.memo(function ReportSummary({
   )
   if (!snapshot && !error)
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="dark flex min-h-0 flex-1 flex-col">
         {adminDates}
         {loadingSummary()}
       </div>
     )
   if (!snapshot) {
     return (
-      <aside className="flex min-h-0 flex-1 flex-col bg-workspace p-1.5">
+      <aside className="dark flex min-h-0 flex-1 flex-col bg-workspace p-1.5">
         {adminDates}
         <Empty className="m-auto border-0">
           <EmptyHeader>
@@ -607,12 +607,14 @@ export const ReportSummary = React.memo(function ReportSummary({
     receivables: expenseDetails('Receivables'),
     income: snapshot.incomeEntries.some((entry) => entry.status === 'POSTED') && (
       <div className="grid min-w-56 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs">
-        {snapshot.incomeEntries.filter((entry) => entry.status === 'POSTED').map((entry) => (
-          <React.Fragment key={entry.id}>
-            <span className="min-w-0 truncate">{entry.particular}</span>
-            <span className="text-right tabular-nums">{money(entry.amountCentavos)}</span>
-          </React.Fragment>
-        ))}
+        {snapshot.incomeEntries
+          .filter((entry) => entry.status === 'POSTED')
+          .map((entry) => (
+            <React.Fragment key={entry.id}>
+              <span className="min-w-0 truncate">{entry.particular}</span>
+              <span className="text-right tabular-nums">{money(entry.amountCentavos)}</span>
+            </React.Fragment>
+          ))}
       </div>
     ),
     ...Object.fromEntries(
@@ -720,11 +722,11 @@ export const ReportSummary = React.memo(function ReportSummary({
   }
   return (
     <>
-      <aside className="flex min-h-0 flex-1 flex-col overflow-hidden bg-workspace text-foreground">
+      <aside className="dark flex min-h-0 flex-1 flex-col overflow-hidden bg-workspace text-foreground">
         {adminDates}
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b px-3 py-1">
-          <div className="flex min-w-0 items-center justify-between gap-3">
-            <h2 className="text-sm font-medium">Summary</h2>
+        <header className="flex shrink-0 flex-col border-b">
+          <div className="flex min-h-10 min-w-0 items-center justify-between gap-3 border-b bg-workspace-subtle px-4 py-2">
+            <h2 className="font-heading text-sm font-medium">Report summary</h2>
             <span
               className="shrink-0 text-xs text-muted-foreground empty:hidden"
               aria-live="polite"
@@ -732,8 +734,11 @@ export const ReportSummary = React.memo(function ReportSummary({
               {isSaving ? 'Saving…' : saveError ? 'Save failed' : hasSaved ? 'Saved' : ''}
             </span>
           </div>
-          <div className="flex items-center justify-center gap-1">
-            <div className="flex min-w-0 items-center gap-1">
+          <div
+            className="flex min-h-10 items-center justify-between gap-1 px-3 py-1"
+            aria-label="Business date controls"
+          >
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
               <Button
                 type="button"
                 variant="ghost"
@@ -778,7 +783,7 @@ export const ReportSummary = React.memo(function ReportSummary({
                   >
                     <Plus />
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 p-3">
+                  <PopoverContent align="end" className="dark w-72 p-3">
                     <p className="text-sm font-semibold">Receipt rows</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       Show receipt types or clear values from an orphaned row.
@@ -873,13 +878,13 @@ export const ReportSummary = React.memo(function ReportSummary({
         )}
 
         <div className="min-h-0 flex-1 overflow-auto">
-          <div className="px-3 pb-3">
+          <div className="px-4 pb-4">
             {(visibleReceiptTypes.length > 0 || summary.groups[0].length > 0) && (
-              <h3 className="pt-3 pb-1 text-sm font-medium">Cash Receipts</h3>
+              <h3 className="pt-4 pb-2 font-heading text-sm font-medium">Cash Receipts</h3>
             )}
             {visibleReceiptTypes.length > 0 && (
               <>
-                <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_max(8rem,calc(16ch+1.5rem))] gap-2 border-b border-border/50 px-1 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_max(8rem,calc(16ch+1.5rem))] gap-2 px-1 pb-2 text-xs text-muted-foreground">
                   <span>Type</span>
                   <span className="text-right">Qty</span>
                   <span className="text-right">Amount</span>
@@ -905,7 +910,7 @@ export const ReportSummary = React.memo(function ReportSummary({
                             >
                               {type.label}
                             </TooltipTrigger>
-                            <TooltipContent className="max-w-72">{type.name}</TooltipContent>
+                            <TooltipContent className="dark max-w-72">{type.name}</TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                         {!isToday && (
@@ -965,7 +970,7 @@ export const ReportSummary = React.memo(function ReportSummary({
                 group.length > 0 && (
                   <div key={group.at(-1)?.label} className="flex flex-col gap-0.5">
                     {index > 0 && (
-                      <h3 className="pt-3 pb-1 text-sm font-medium">
+                      <h3 className="pt-4 pb-2 font-heading text-sm font-medium">
                         {index === 1 ? 'Cash Outflows' : 'Payments'}
                       </h3>
                     )}
@@ -973,9 +978,11 @@ export const ReportSummary = React.memo(function ReportSummary({
                       <SummaryRow
                         key={row.label + Boolean(row.emphasis)}
                         {...row}
-                        hoverDetails={row.detail === 'payments'
-                          ? hoverDetails[`payment:${row.label}`]
-                          : row.detail && hoverDetails[row.detail]}
+                        hoverDetails={
+                          row.detail === 'payments'
+                            ? hoverDetails[`payment:${row.label}`]
+                            : row.detail && hoverDetails[row.detail]
+                        }
                       />
                     ))}
                   </div>
@@ -983,8 +990,8 @@ export const ReportSummary = React.memo(function ReportSummary({
             )}
           </div>
         </div>
-        <div className="shrink-0 border-t border-border bg-workspace px-3 py-2">
-          <h3 className="text-sm font-medium">Reconciliation</h3>
+        <div className="shrink-0 border-t border-border bg-workspace-subtle px-4 py-3">
+          <h3 className="mb-2 font-heading text-sm font-medium">Reconciliation</h3>
           {summary.footer.map((row) => (
             <SummaryRow
               key={row.label}
@@ -1023,7 +1030,7 @@ export const ReportSummary = React.memo(function ReportSummary({
         open={receiptToClear !== undefined}
         onOpenChange={(open) => !open && setReceiptToClear(undefined)}
       >
-        <DialogContent>
+        <DialogContent className="dark">
           <DialogHeader>
             <DialogTitle>Clear receipt values?</DialogTitle>
             <DialogDescription>
@@ -1045,7 +1052,7 @@ export const ReportSummary = React.memo(function ReportSummary({
         open={openDialog === 'cash-count'}
         onOpenChange={(open) => setOpenDialog(open ? 'cash-count' : null)}
       >
-        <DialogContent>
+        <DialogContent className="dark">
           <DialogHeader>
             <DialogTitle>Cash Count</DialogTitle>
             <DialogDescription>
@@ -1113,7 +1120,7 @@ export const ReportSummary = React.memo(function ReportSummary({
         open={openDialog === 'deductions'}
         onOpenChange={(open) => setOpenDialog(open ? 'deductions' : null)}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="dark max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Monthly Deductions for Employees</DialogTitle>
             <DialogDescription>Enter the employee deductions for this report.</DialogDescription>

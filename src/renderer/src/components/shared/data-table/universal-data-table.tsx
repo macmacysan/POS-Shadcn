@@ -87,9 +87,7 @@ function TableColumnHeader<TData>({
   const isSorted = column.getIsSorted()
   const label = getColumnLabel(column)
   if (!column.getCanSort()) return <>{label}</>
-  const isRightAligned = getColumnMeta(column).headerClassName
-    ?.split(/\s+/)
-    .includes('text-right')
+  const isRightAligned = getColumnMeta(column).headerClassName?.split(/\s+/).includes('text-right')
 
   return (
     <Button
@@ -98,7 +96,7 @@ function TableColumnHeader<TData>({
       size="sm"
       className={cn(
         'group/header h-7 px-2 text-xs font-normal shadow-none hover:shadow-none',
-        isRightAligned ? 'w-full justify-end' : '-ml-2'
+        isRightAligned ? 'w-full flex-row-reverse justify-start px-0' : '-ml-2'
       )}
       onClick={() => column.toggleSorting(isSorted === 'asc')}
       disabled={isLoading || table.getRowModel().rows.length === 0}
@@ -171,7 +169,10 @@ export function UniversalDataTable<TData extends object>({
   return (
     <div className={cn('flex min-h-0 min-w-0 flex-1 basis-0 flex-col', className)}>
       <div className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col [&>[data-slot=table-container]]:h-0 [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1 [&>[data-slot=table-container]]:overflow-auto">
-        <Table className="w-full text-xs" style={{ tableLayout: layout, minWidth: fixedWidth || undefined }}>
+        <Table
+          className="w-full text-xs"
+          style={{ tableLayout: layout, minWidth: fixedWidth || undefined }}
+        >
           <TableHeader className="sticky top-0 z-10 border-b bg-workspace-subtle">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id} className="hover:bg-transparent">
@@ -267,9 +268,7 @@ export function UniversalDataTable<TData extends object>({
         </Table>
       </div>
       {showPagination && (
-        <div
-          className="flex h-10 shrink-0 items-center justify-between gap-3 border-t bg-workspace px-3 text-xs"
-        >
+        <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-t bg-workspace px-3 text-xs">
           <div className="flex items-center gap-2 text-muted-foreground">
             <span>Rows</span>
             <Select

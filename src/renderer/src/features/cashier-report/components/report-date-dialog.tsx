@@ -265,7 +265,7 @@ export function ReportDateDialog({
         {format(initialDate, 'MMM d, yyyy')}
       </DialogTrigger>
       <DialogContent
-        className="w-full max-w-[calc(100%-2rem)] gap-0 overflow-hidden p-0 sm:w-[min(1200px,calc(100vw-2rem))] sm:max-w-none"
+        className="dark w-full max-w-[calc(100%-2rem)] gap-0 overflow-hidden p-0 sm:w-[min(1200px,calc(100vw-2rem))] sm:max-w-none"
         showCloseButton
       >
         <DialogHeader className="sr-only">

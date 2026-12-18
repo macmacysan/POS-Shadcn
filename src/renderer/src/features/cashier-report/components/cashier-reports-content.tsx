@@ -85,9 +85,7 @@ import type { EntryEntityType, EntryHistoryRecord } from '@/../../shared/contrac
 import type { DateSelectorValue } from '@/../../components/reui/date-selector'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
-import {
-  type InstallmentHistoryRecord
-} from '@/lib/installment-history'
+import { type InstallmentHistoryRecord } from '@/lib/installment-history'
 import { cn } from '@/lib/utils'
 import { formatAmountInput, formatPhilippinePeso } from '@/lib/currency'
 import { useMediaQuery } from '@/hooks/use-mobile'
@@ -397,9 +395,9 @@ function InstallmentAttentionPopover({
         render={
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="min-w-0 shrink-0 gap-1.5 border-border/70 bg-background px-4"
+            className="min-w-0 shrink-0 gap-1.5"
             aria-label="Open installment attention"
             onPointerEnter={() => setOpen(true)}
             onClick={summary.overdueCount > 0 ? () => closeAnd(onViewOverdue) : undefined}
@@ -541,7 +539,7 @@ function TruncatedText({
 function ExpenseCategoryCell({ category }: { category: string }): React.JSX.Element {
   const fallbackLabel = category.trim() || 'Unknown'
   const label = expenseCategoryConfigByValue.get(category)?.shortLabel ?? fallbackLabel
-  return <TruncatedText value={label} className="text-sm text-muted-foreground" />
+  return <TruncatedText value={label} className="text-muted-foreground" />
 }
 
 const expenseColumns: ReportColumn<ExpenseRow>[] = [
@@ -557,9 +555,7 @@ const expenseColumns: ReportColumn<ExpenseRow>[] = [
     header: 'Description',
     size: 250,
     cell: ({ getValue }) => (
-      <span className="block min-w-0 whitespace-normal break-words text-sm">
-        {getValue<string>()}
-      </span>
+      <span className="block min-w-0 whitespace-normal break-words">{getValue<string>()}</span>
     ),
     meta: { className: 'min-w-0 whitespace-normal' }
   },
@@ -630,7 +626,7 @@ const incomeColumns: ReportColumn<IncomeRow>[] = [
     accessorKey: 'particular',
     header: 'Particular',
     size: 240,
-    cell: ({ getValue }) => <TruncatedText value={getValue<string>()} className="text-sm" />,
+    cell: ({ getValue }) => <TruncatedText value={getValue<string>()} />,
     meta: { className: 'min-w-0' }
   },
   {
@@ -693,7 +689,7 @@ const paymentColumns: ReportColumn<PaymentRow>[] = [
     accessorKey: 'accountName',
     header: 'Account name',
     size: 200,
-    cell: ({ getValue }) => <TruncatedText value={getValue<string>()} className="text-sm" />,
+    cell: ({ getValue }) => <TruncatedText value={getValue<string>()} />,
     meta: { className: 'min-w-0' }
   },
   {
@@ -1742,9 +1738,7 @@ export function CashierReportsContent({
       .listHistory({ dateFrom, dateTo })
       .then((records) => {
         if (requestVersion !== historyRequestVersionRef.current) return
-        setHistoryRecords(
-          records.map(installmentHistoryRow)
-        )
+        setHistoryRecords(records.map(installmentHistoryRow))
         setHistoryLoadState({ isLoading: false })
       })
       .catch(() => {
@@ -1921,7 +1915,9 @@ export function CashierReportsContent({
 
   React.useEffect(() => {
     void refreshEntries()
-    const refresh = (): void => { void refreshEntries() }
+    const refresh = (): void => {
+      void refreshEntries()
+    }
     window.addEventListener('installments:changed', refresh)
     return () => window.removeEventListener('installments:changed', refresh)
   }, [refreshEntries])
@@ -2270,15 +2266,14 @@ export function CashierReportsContent({
 
   return (
     <div
+      data-seasonal-decoration="quiet"
       className={
         isSummaryCompact
           ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
           : 'grid min-h-0 min-w-0 flex-1 grid-cols-[20rem_minmax(0,1fr)] overflow-hidden bg-workspace'
       }
     >
-      {snowfallId > 0 && (
-        <SnowfallBurst key={snowfallId} onComplete={() => setSnowfallId(0)} />
-      )}
+      {snowfallId > 0 && <SnowfallBurst key={snowfallId} onComplete={() => setSnowfallId(0)} />}
       {!isSummaryCompact && (
         <div className="flex min-h-0 min-w-0 flex-col border-r">
           <ReportSummary
@@ -2309,11 +2304,16 @@ export function CashierReportsContent({
               onValueChange={(value) => selectTab(value as (typeof reportTabs)[number])}
               className="flex min-h-0 flex-1 flex-col gap-0"
             >
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b px-2">
-                {tabToolbarContent}
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1 text-xs">
-                  <span className="truncate text-foreground">Branch: {selectedBranch}</span>
-                  <span className="truncate text-muted-foreground">Cashier: {cashierName}</span>
+              <div className="flex shrink-0 flex-col border-b">
+                <div className="flex min-h-10 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-workspace-subtle px-4 py-2 text-xs">
+                  {selectedBranch === 'All Branch' ? (
+                    <span className="font-medium">All Branch</span>
+                  ) : (
+                    <AccountBranchBadge branch={selectedBranch} />
+                  )}
+                  <span className="text-muted-foreground">
+                    Cashier <span className="text-foreground">{cashierName}</span>
+                  </span>
                   {(isSummaryCompact || dateError || isDateLoading) && (
                     <span className="text-muted-foreground">
                       Business date:{' '}
@@ -2335,6 +2335,7 @@ export function CashierReportsContent({
                     </Button>
                   )}
                 </div>
+                <div className="px-3">{tabToolbarContent}</div>
               </div>
               <div className="flex min-h-0 flex-1 flex-col overflow-visible">
                 {reportTabs.map((tab) => (

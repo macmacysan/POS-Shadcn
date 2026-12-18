@@ -7,7 +7,7 @@ const GENERIC_FONTS = new Set([
   'fantasy',
   'system-ui'
 ])
-const BUNDLED_FONTS = new Set(['geist variable'])
+const BUNDLED_FONTS = new Set(['geist variable', 'ibm plex sans variable', 'jetbrains mono variable'])
 const FONT_NAME = /^[a-z][a-z0-9 -]{0,63}$/i
 const debug = (...message: unknown[]): void => {
   if (import.meta.env.DEV) console.info('[theme-font]', ...message)

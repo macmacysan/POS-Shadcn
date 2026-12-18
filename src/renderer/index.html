@@ -6,12 +6,15 @@
     <!-- https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' http://localhost:8400; connect-src 'self' http://localhost:8400; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; frame-src 'self' data:"
-    />
+      content="default-src 'self'; script-src 'self' http://localhost:8400 'wasm-unsafe-eval'; connect-src 'self' http://localhost:8400; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org blob:; frame-src 'self' data:"
+ data-impeccable-csp-original="ZGVmYXVsdC1zcmMgJ3NlbGYnOyBzY3JpcHQtc3JjICdzZWxmJyBodHRwOi8vbG9jYWxob3N0Ojg0MDA7IGNvbm5lY3Qtc3JjICdzZWxmJyBodHRwOi8vbG9jYWxob3N0Ojg0MDA7IHN0eWxlLXNyYyAnc2VsZicgJ3Vuc2FmZS1pbmxpbmUnIGh0dHBzOi8vZm9udHMuZ29vZ2xlYXBpcy5jb207IGZvbnQtc3JjICdzZWxmJyBkYXRhOiBodHRwczovL2ZvbnRzLmdzdGF0aWMuY29tOyBpbWctc3JjICdzZWxmJyBkYXRhOiBodHRwczovL3RpbGUub3BlbnN0cmVldG1hcC5vcmc7IGZyYW1lLXNyYyAnc2VsZicgZGF0YTo="    />
   </head>
 
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <!-- impeccable-live-start -->
+<script src="http://localhost:8400/live.js?token=f6d55cfa-cd5c-481c-a153-3e3ee8ca2549"></script>
+<!-- impeccable-live-end -->
+</body>
 </html>

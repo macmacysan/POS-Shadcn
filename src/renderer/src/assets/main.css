@@ -137,7 +137,7 @@ code {
   --shadow-blur: var(--shadow-blur);
   --shadow-opacity: var(--shadow-opacity);
   --color-shadow-color: var(--shadow-color);
-  --font-sans: Inter, sans-serif;
+  --font-sans: 'IBM Plex Sans Variable', sans-serif;
 }
 
 :root {
@@ -208,7 +208,7 @@ code {
   --branch-lagonoy: oklch(0.58 0.14 155);
   --invert: var(--foreground);
   --invert-foreground: var(--background);
-  --font-sans: Inter, sans-serif;
+  --font-sans: 'IBM Plex Sans Variable', sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: JetBrains Mono, monospace;
   --shadow-color: hsl(240 30% 25%);
@@ -295,7 +295,7 @@ code {
   --invert: var(--foreground);
   --invert-foreground: var(--background);
   --radius: 0.5rem;
-  --font-sans: Inter, sans-serif;
+  --font-sans: 'IBM Plex Sans Variable', sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: JetBrains Mono, monospace;
   --shadow-color: hsl(240 30% 25%);
@@ -495,6 +495,11 @@ th [data-button-snow],
 
 [data-december-season] [data-button-snow] path {
   fill: var(--seasonal-snow);
+}
+
+/* Operational panes keep seasonal decoration away from data controls. */
+[data-december-season] [data-seasonal-decoration='quiet'] [data-button-snow] {
+  display: none;
 }
 
 @keyframes cash-report-snowfall {

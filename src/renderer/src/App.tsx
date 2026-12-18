@@ -537,7 +537,7 @@ function Workspace({
       <SidebarInset key={branchRefreshKey} className="flex min-h-0 flex-col overflow-hidden">
         <div className="flex h-10 shrink-0 items-center gap-2 border-b bg-workspace-subtle px-3 pr-24">
           <SidebarTrigger className="window-no-drag relative z-50" />
-          <h1 className="min-w-0 truncate text-sm font-semibold text-foreground">
+          <h1 className="min-w-0 truncate font-heading text-lg font-semibold text-foreground">
             {activeViewLabel(activeView)}
           </h1>
           <div className="ml-auto mr-1">
